@@ -58,9 +58,20 @@
     <Folder Include="Properties" />
     <Folder Include="Tables" />
     <Folder Include="StroredProcedures" />
+    <Folder Include="Functions" />
+    <Folder Include="Indexes" />
+    <Folder Include="Views" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Tables\ScaleRawFrame.sql" />
     <Build Include="StroredProcedures\spScaleRawFrame_Insert.sql" />
+    <Build Include="Functions\fnScaleNormalizeBootId.sql" />
+    <Build Include="Indexes\IX_ScaleReading_CompletedCar.sql" />
+    <Build Include="StroredProcedures\spScaleReading_ClassifyRawFrame.sql" />
+    <Build Include="Tables\ScaleFeed.sql" />
+    <Build Include="Tables\ScaleReading.sql" />
+    <Build Include="Views\vwScaleCarLoads.sql" />
+    <Build Include="Views\vwScaleCountedCrossings.sql" />
+    <Build Include="Views\vwScaleHourlyTrips.sql" />
   </ItemGroup>
 </Project>
