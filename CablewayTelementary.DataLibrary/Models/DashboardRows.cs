@@ -7,7 +7,7 @@ public sealed record DashboardStationRow(
     int? PreviousPeople, decimal? PreviousKg);
 
 public sealed record DashboardReadingRow(
-    long RawFrameId, string Station, string FeedType, DateTime DeviceAtLocal,
+    long RawFrameId, string Station, string FeedName, string FeedType, DateTime DeviceAtLocal,
     decimal WeightKg, int People, decimal CarKg, int CarPeople);
 
 public sealed record DashboardDepartureRow(long TripId, string Station, DateTime EndedAtLocal);

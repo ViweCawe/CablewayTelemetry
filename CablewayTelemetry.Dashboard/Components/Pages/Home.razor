@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @inject DashboardState Dashboard
+@inject Microsoft.Extensions.Options.IOptions<DashboardOptions> Settings
 
 <PageTitle>Cableway Telemetry</PageTitle>
 
@@ -36,7 +37,11 @@
                     <header class="card-title">
                         <div>
                             <h2>@station.Station station</h2>
-                            <p class="feed-name">@station.FeedName</p>
+                            <p class="feed-name">Cabin totals from @station.FeedName</p>
+                            @if (station.Station == "Lower" && !string.IsNullOrWhiteSpace(Settings.Value.LowerSecondaryFeedName))
+                            {
+                                <p class="feed-name">Additional scale readings from @Settings.Value.LowerSecondaryFeedName.Trim()</p>
+                            }
                         </div>
                         <span class="load-state @(station.LoadStatus == "Boarding" ? "boarding" : "")">@station.LoadStatus</span>
                     </header>
@@ -127,6 +132,7 @@
                             <tr>
                                 <th scope="col">Time</th>
                                 <th scope="col">Station</th>
+                                <th scope="col">Scale feed</th>
                                 <th scope="col">Event</th>
                                 <th scope="col">Weight (kg)</th>
                                 <th scope="col">People change</th>
@@ -140,6 +146,7 @@
                                 <tr @key="row.RawFrameId">
                                     <td><time>@row.DeviceAtLocal.ToString("HH:mm:ss")</time></td>
                                     <td><span class="station-label @row.Station.ToLowerInvariant()">@row.Station</span></td>
+                                    <td>@row.FeedName</td>
                                     <td>@(row.FeedType == "C" ? "Crossing" : "Manual adjustment")</td>
                                     <td>@FormatWeight(row.WeightKg)</td>
                                     <td>@row.People.ToString("+0;-0;0", CultureInfo.InvariantCulture)</td>

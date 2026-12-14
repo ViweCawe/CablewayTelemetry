@@ -37,7 +37,7 @@ public sealed class DashboardMonitor(
 
             // Include neighbouring departures so a pair can cross midnight.
             var rows = await repository.ReadAsync(options.TopFeedName.Trim(), options.LowerFeedName.Trim(),
-                from - window, to + window, cancellationToken);
+                options.LowerSecondaryFeedName?.Trim(), from - window, to + window, cancellationToken);
 
             var top = ForStation(rows.Departures, "Top");
             var lower = ForStation(rows.Departures, "Lower");

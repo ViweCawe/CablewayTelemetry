@@ -7,10 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddOptions<DashboardOptions>()
     .BindConfiguration("Dashboard")
-    .Validate(options => DashboardOptions.IsFeedName(options.TopFeedName)
-        && DashboardOptions.IsFeedName(options.LowerFeedName)
-        && !string.Equals(options.TopFeedName.Trim(), options.LowerFeedName.Trim(), StringComparison.OrdinalIgnoreCase),
-        "Configure two distinct feed names, each with 1 to 80 characters.")
+    .Validate(options => options.HasValidFeedNames(),
+        "Configure distinct Top and Lower cabin-total feeds and, optionally, a second Lower readings feed.")
     .Validate(options => options.PairingWindowSeconds is >= 1 and <= 180,
         "Set the pairing window to 1–180 seconds.")
     .ValidateOnStart();

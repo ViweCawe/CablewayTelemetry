@@ -10,7 +10,8 @@ public sealed class DashboardData(string? connectionString)
     public bool IsConfigured => !string.IsNullOrWhiteSpace(connectionString);
 
     public async Task<DashboardRows> ReadAsync(
-        string topFeedName, string lowerFeedName, DateTime fromLocal, DateTime toLocal,
+        string topFeedName, string lowerFeedName, string? lowerSecondaryFeedName,
+        DateTime fromLocal, DateTime toLocal,
         CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
@@ -20,6 +21,7 @@ public sealed class DashboardData(string? connectionString)
             {
                 TopFeedName = topFeedName,
                 LowerFeedName = lowerFeedName,
+                LowerSecondaryFeedName = lowerSecondaryFeedName,
                 FromLocal = fromLocal,
                 ToLocal = toLocal
             },

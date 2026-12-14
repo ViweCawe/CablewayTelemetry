@@ -2,7 +2,8 @@ CREATE PROCEDURE dbo.spScaleDashboard_Get
     @TopFeedName nvarchar(80),
     @LowerFeedName nvarchar(80),
     @FromLocal datetime2(0),
-    @ToLocal datetime2(0)
+    @ToLocal datetime2(0),
+    @LowerSecondaryFeedName nvarchar(80) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -12,14 +13,20 @@ BEGIN
         Position tinyint NOT NULL PRIMARY KEY,
         Station varchar(5) NOT NULL,
         FeedName nvarchar(80) NOT NULL,
-        FeedId int NULL
+        FeedId int NULL,
+        IsCabinSource bit NOT NULL
     );
 
-    INSERT @Stations (Position, Station, FeedName, FeedId)
-    SELECT station.Position, station.Station, station.FeedName, feed.FeedId
-    FROM (VALUES (1, 'Top', @TopFeedName), (2, 'Lower', @LowerFeedName))
-        AS station (Position, Station, FeedName)
-    LEFT JOIN dbo.ScaleFeed AS feed ON feed.FeedName = station.FeedName;
+    INSERT @Stations (Position, Station, FeedName, FeedId, IsCabinSource)
+    SELECT station.Position, station.Station, station.FeedName, feed.FeedId, station.IsCabinSource
+    FROM (VALUES
+        (1, 'Top', @TopFeedName, 1),
+        (2, 'Lower', @LowerFeedName, 1),
+        (3, 'Lower', NULLIF(@LowerSecondaryFeedName, ''), 0)
+    ) AS station (Position, Station, FeedName, IsCabinSource)
+    LEFT JOIN dbo.ScaleFeed AS feed ON feed.FeedName = station.FeedName
+    WHERE station.FeedName IS NOT NULL
+        AND (station.IsCabinSource = 1 OR station.FeedName NOT IN (@TopFeedName, @LowerFeedName));
 
     SELECT station.Station, station.FeedName, station.FeedId,
         CASE WHEN station.FeedId IS NULL THEN 'Feed not registered'
@@ -68,9 +75,10 @@ BEGIN
         WHERE t.FeedId = station.FeedId AND t.EndedAtLocal IS NOT NULL
         ORDER BY t.EndedAtLocal DESC, t.TripId DESC
     ) AS completed
+    WHERE station.IsCabinSource = 1
     ORDER BY station.Position;
 
-    SELECT reading.RawFrameId, station.Station, CONVERT(varchar(1), reading.FeedType) AS FeedType,
+    SELECT reading.RawFrameId, station.Station, station.FeedName, CONVERT(varchar(1), reading.FeedType) AS FeedType,
         reading.DeviceAtLocal, reading.WeightKg, reading.People, reading.CarKg, reading.CarPeople
     FROM @Stations AS station
     CROSS APPLY (
@@ -84,6 +92,7 @@ BEGIN
     SELECT trip.TripId, station.Station, trip.EndedAtLocal
     FROM @Stations AS station
     JOIN dbo.ScaleTrip AS trip ON trip.FeedId = station.FeedId
-    WHERE trip.EndedAtLocal >= @FromLocal AND trip.EndedAtLocal < @ToLocal
+    WHERE station.IsCabinSource = 1
+        AND trip.EndedAtLocal >= @FromLocal AND trip.EndedAtLocal < @ToLocal
     ORDER BY trip.EndedAtLocal, trip.TripId;
 END;

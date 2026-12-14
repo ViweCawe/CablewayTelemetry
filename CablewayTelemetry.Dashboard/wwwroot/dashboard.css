@@ -60,7 +60,7 @@ th, td { padding: 10px 12px; border-top: 1px solid var(--border); }
 th:first-child, td:first-child { padding-left: 21px; }
 th:last-child, td:last-child { padding-right: 21px; }
 th { background: #f4f7f5; color: #435d5f; font-size: .76rem; font-weight: 650; }
-td:nth-child(n+4), th:nth-child(n+4) { text-align: right; }
+td:nth-child(n+5), th:nth-child(n+5) { text-align: right; }
 .station-label { color: #254758; font-weight: 650; }
 .station-label.lower { color: #176251; }
 .empty-readings { padding: 12px 21px 18px; color: var(--muted); }
