@@ -1,35 +1,27 @@
 CREATE PROCEDURE dbo.spScaleDashboard_Get
-    @TopFeedName nvarchar(80),
-    @LowerFeedName nvarchar(80),
+    @Bay1FeedName nvarchar(80),
+    @Bay2FeedName nvarchar(80),
+    @Bay3FeedName nvarchar(80),
     @FromLocal datetime2(0),
-    @ToLocal datetime2(0),
-    @LowerSecondaryFeedName nvarchar(80) = NULL
+    @ToLocal datetime2(0)
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @Stations table
+    DECLARE @Bays table
     (
-        Position tinyint NOT NULL PRIMARY KEY,
-        Station varchar(5) NOT NULL,
+        BayNumber int NOT NULL PRIMARY KEY,
         FeedName nvarchar(80) NOT NULL,
-        FeedId int NULL,
-        IsCabinSource bit NOT NULL
+        FeedId int NULL
     );
 
-    INSERT @Stations (Position, Station, FeedName, FeedId, IsCabinSource)
-    SELECT station.Position, station.Station, station.FeedName, feed.FeedId, station.IsCabinSource
-    FROM (VALUES
-        (1, 'Top', @TopFeedName, 1),
-        (2, 'Lower', @LowerFeedName, 1),
-        (3, 'Lower', NULLIF(@LowerSecondaryFeedName, ''), 0)
-    ) AS station (Position, Station, FeedName, IsCabinSource)
-    LEFT JOIN dbo.ScaleFeed AS feed ON feed.FeedName = station.FeedName
-    WHERE station.FeedName IS NOT NULL
-        AND (station.IsCabinSource = 1 OR station.FeedName NOT IN (@TopFeedName, @LowerFeedName));
+    INSERT @Bays (BayNumber, FeedName, FeedId)
+    SELECT bay.BayNumber, bay.FeedName, feed.FeedId
+    FROM (VALUES (1, @Bay1FeedName), (2, @Bay2FeedName), (3, @Bay3FeedName)) AS bay (BayNumber, FeedName)
+    LEFT JOIN dbo.ScaleFeed AS feed ON feed.FeedName = bay.FeedName;
 
-    SELECT station.Station, station.FeedName, station.FeedId,
-        CASE WHEN station.FeedId IS NULL THEN 'Feed not registered'
+    SELECT bay.BayNumber, bay.FeedName, bay.FeedId,
+        CASE WHEN bay.FeedId IS NULL THEN 'Feed not registered'
              WHEN currentLoad.TripId IS NULL AND reading.RawFrameId IS NULL THEN 'Awaiting data'
              WHEN latest.IsCurrent = 1 OR (currentLoad.TripId IS NOT NULL AND currentLoad.EndedAtLocal IS NULL)
                  THEN 'Boarding'
@@ -42,17 +34,17 @@ BEGIN
         reading.DeviceAtLocal AS LastReadingAtLocal,
         completed.EndedAtLocal AS PreviousDepartureAtLocal,
         completed.TotalPeople AS PreviousPeople, completed.TotalKg AS PreviousKg
-    FROM @Stations AS station
+    FROM @Bays AS bay
     OUTER APPLY (
         SELECT TOP (1) t.TripId, t.BootId, t.StartedAtLocal, t.EndedAtLocal, t.EndSequenceNo, t.RatedCapacityKg
         FROM dbo.ScaleTrip AS t
-        WHERE t.FeedId = station.FeedId
+        WHERE t.FeedId = bay.FeedId
         ORDER BY t.StartedAtLocal DESC, t.TripId DESC
     ) AS currentLoad
     OUTER APPLY (
         SELECT TOP (1) r.RawFrameId, r.TripId, r.BootId, r.SequenceNo, r.DeviceAtLocal, r.CarPeople, r.CarKg
         FROM dbo.ScaleReading AS r
-        WHERE r.FeedId = station.FeedId
+        WHERE r.FeedId = bay.FeedId
         ORDER BY r.RawFrameId DESC
     ) AS reading
     CROSS APPLY (
@@ -72,27 +64,25 @@ BEGIN
     OUTER APPLY (
         SELECT TOP (1) t.EndedAtLocal, t.TotalPeople, t.TotalKg
         FROM dbo.ScaleTrip AS t
-        WHERE t.FeedId = station.FeedId AND t.EndedAtLocal IS NOT NULL
+        WHERE t.FeedId = bay.FeedId AND t.EndedAtLocal IS NOT NULL
         ORDER BY t.EndedAtLocal DESC, t.TripId DESC
     ) AS completed
-    WHERE station.IsCabinSource = 1
-    ORDER BY station.Position;
+    ORDER BY bay.BayNumber;
 
-    SELECT reading.RawFrameId, station.Station, station.FeedName, CONVERT(varchar(1), reading.FeedType) AS FeedType,
+    SELECT reading.RawFrameId, bay.BayNumber, bay.FeedName, CONVERT(varchar(1), reading.FeedType) AS FeedType,
         reading.DeviceAtLocal, reading.WeightKg, reading.People, reading.CarKg, reading.CarPeople
-    FROM @Stations AS station
+    FROM @Bays AS bay
     CROSS APPLY (
         SELECT TOP (8) r.RawFrameId, r.FeedType, r.DeviceAtLocal, r.WeightKg, r.People, r.CarKg, r.CarPeople
         FROM dbo.ScaleReading AS r
-        WHERE r.FeedId = station.FeedId
+        WHERE r.FeedId = bay.FeedId
         ORDER BY r.RawFrameId DESC
     ) AS reading
     ORDER BY reading.RawFrameId DESC;
 
-    SELECT trip.TripId, station.Station, trip.EndedAtLocal
-    FROM @Stations AS station
-    JOIN dbo.ScaleTrip AS trip ON trip.FeedId = station.FeedId
-    WHERE station.IsCabinSource = 1
-        AND trip.EndedAtLocal >= @FromLocal AND trip.EndedAtLocal < @ToLocal
+    SELECT trip.TripId, bay.BayNumber, trip.EndedAtLocal, trip.TotalKg, trip.TotalPeople
+    FROM @Bays AS bay
+    JOIN dbo.ScaleTrip AS trip ON trip.FeedId = bay.FeedId
+    WHERE trip.EndedAtLocal >= @FromLocal AND trip.EndedAtLocal < @ToLocal
     ORDER BY trip.EndedAtLocal, trip.TripId;
 END;

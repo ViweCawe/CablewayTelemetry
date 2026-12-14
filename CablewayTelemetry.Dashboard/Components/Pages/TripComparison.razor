@@ -1,0 +1,129 @@
+<section class="panel comparison" aria-labelledby="comparison-heading">
+    <header class="section-header">
+        <div>
+            <h2 id="comparison-heading">Cabin comparison per trip</h2>
+            <p>One Lower bay going up, Bay 3 going down</p>
+        </div>
+        <div class="metric-toggle" role="group" aria-label="Comparison metric">
+            <button type="button" aria-pressed="@(!showPeople ? "true" : "false")" @onclick="() => showPeople = false">Weight</button>
+            <button type="button" aria-pressed="@(showPeople ? "true" : "false")" @onclick="() => showPeople = true">People</button>
+        </div>
+    </header>
+
+    @if (Departures.Count == 0)
+    {
+        <p class="empty-readings">Waiting for the first completed trip today.</p>
+    }
+    else
+    {
+        var series = Enumerable.Range(1, 3).Select(ForBay).ToArray();
+
+        <ul class="comparison-legend" aria-label="Bay colours">
+            @for (var bay = 1; bay <= 3; bay++)
+            {
+                <li class="bay-@bay"><span aria-hidden="true"></span>Bay @bay</li>
+            }
+        </ul>
+
+        @if (series.All(points => points.Length == 0))
+        {
+            <p class="empty-readings">There are no reported values for this metric.</p>
+        }
+        else
+        {
+            var largest = series.SelectMany(points => points).Max(point => point.Value);
+            var smallest = series.SelectMany(points => points).Min(point => point.Value);
+            var step = AxisStep((Math.Max(0, largest) - Math.Min(0, smallest)) / 4);
+            var upper = Math.Max(step, Math.Ceiling(largest / step) * step);
+            var lower = Math.Min(0, Math.Floor(smallest / step) * step);
+            var plotHeight = 151;
+            var plotBottom = 174;
+            var plotLeft = 59;
+            var plotRight = 775;
+            var labelStride = Math.Max(1, (Departures.Count - 1 + 5) / 6);
+            var xLabels = Enumerable.Range(0, Departures.Count)
+                .Where(index => index == Departures.Count - 1 ||
+                    (index % labelStride == 0 && index <= Departures.Count - 1 - labelStride))
+                .ToArray();
+
+            <div class="comparison-scroll">
+                <svg class="trip-lines" viewBox="0 0 803 217" role="img" aria-labelledby="comparison-chart-title">
+                    <title id="comparison-chart-title">@(showPeople ? "People" : "Weight in kilograms") by bay and trip</title>
+                    @for (var tick = lower; tick <= upper; tick += step)
+                    {
+                        var y = Y(tick);
+                        <line class="chart-guide" x1="@plotLeft" x2="@plotRight" y1="@Css(y)" y2="@Css(y)" />
+                        <foreignObject x="0" y="@Css(y - 8)" width="55" height="20">
+                            <div class="axis-y">@tick.ToString("N0", CultureInfo.InvariantCulture)</div>
+                        </foreignObject>
+                    }
+
+                    @for (var index = 0; index < series.Length; index++)
+                    {
+                        var points = series[index];
+                        var bay = index + 1;
+                        <g class="bay-@bay">
+                            @if (points.Length > 1)
+                            {
+                                <polyline class="bay-line" points="@string.Join(" ", points.Select(p => $"{Css(X(p.Index))},{Css(Y(p.Value))}"))" />
+                            }
+                            @foreach (var point in points)
+                            {
+                                <circle class="bay-point" data-trip="@(point.Index + 1)" cx="@Css(X(point.Index))" cy="@Css(Y(point.Value))" r="3.6">
+                                    <title>Bay @bay · trip @(point.Index + 1) · @Departures[point.Index].AtLocal.ToString("HH:mm:ss") · @Format(point.Value)</title>
+                                </circle>
+                            }
+                        </g>
+                    }
+
+                    @foreach (var index in xLabels)
+                    {
+                        <foreignObject x="@Css(X(index) - 25)" y="177" width="50" height="20">
+                            <div class="axis-x">@(index + 1)</div>
+                        </foreignObject>
+                    }
+                    <foreignObject x="59" y="197" width="716" height="20">
+                        <div class="axis-x">Trip number today</div>
+                    </foreignObject>
+
+                </svg>
+            </div>
+            <p class="comparison-note">A point appears only when that bay reported a total for the trip.</p>
+
+            decimal X(int index) => Departures.Count == 1
+                ? (plotLeft + plotRight) / 2m
+                : plotLeft + (plotRight - plotLeft) * (decimal)index / (Departures.Count - 1);
+            decimal Y(decimal value) => plotBottom - plotHeight * (value - lower) / (upper - lower);
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CablewayDeparture> Departures { get; set; } = [];
+
+    private bool showPeople;
+
+    private (int Index, decimal Value)[] ForBay(int bay) => Departures
+        .Select((departure, index) => (Index: index, Value: ValueOf(departure.ForBay(bay))))
+        .Where(point => point.Value.HasValue)
+        .Select(point => (point.Index, point.Value!.Value))
+        .ToArray();
+
+    private decimal? ValueOf(DashboardDepartureRow? row) =>
+        showPeople ? row?.TotalPeople : row?.TotalKg;
+
+    private string Format(decimal number) =>
+        showPeople ? $"{number:N0} people" : $"{number:N1} kg";
+
+    private static string Css(decimal number) =>
+        number.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static decimal AxisStep(decimal target)
+    {
+        target = Math.Max(1, target);
+        decimal magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)target)));
+        decimal unit = target / magnitude;
+        return magnitude * (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10);
+    }
+}

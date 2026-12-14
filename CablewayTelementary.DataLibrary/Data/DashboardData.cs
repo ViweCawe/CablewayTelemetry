@@ -10,7 +10,7 @@ public sealed class DashboardData(string? connectionString)
     public bool IsConfigured => !string.IsNullOrWhiteSpace(connectionString);
 
     public async Task<DashboardRows> ReadAsync(
-        string topFeedName, string lowerFeedName, string? lowerSecondaryFeedName,
+        string bay1FeedName, string bay2FeedName, string bay3FeedName,
         DateTime fromLocal, DateTime toLocal,
         CancellationToken cancellationToken)
     {
@@ -19,9 +19,9 @@ public sealed class DashboardData(string? connectionString)
             "dbo.spScaleDashboard_Get",
             new
             {
-                TopFeedName = topFeedName,
-                LowerFeedName = lowerFeedName,
-                LowerSecondaryFeedName = lowerSecondaryFeedName,
+                Bay1FeedName = bay1FeedName,
+                Bay2FeedName = bay2FeedName,
+                Bay3FeedName = bay3FeedName,
                 FromLocal = fromLocal,
                 ToLocal = toLocal
             },

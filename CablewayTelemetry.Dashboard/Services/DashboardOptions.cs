@@ -2,18 +2,15 @@ namespace CablewayTelemetry.Dashboard.Services;
 
 public sealed class DashboardOptions
 {
-    public string TopFeedName { get; init; } = "Top";
-    public string LowerFeedName { get; init; } = "Lower";
-    public string? LowerSecondaryFeedName { get; init; }
+    public string Bay1FeedName { get; init; } = "Bay1";
+    public string Bay2FeedName { get; init; } = "Bay 2";
+    public string Bay3FeedName { get; init; } = "Bay 3";
     public int PairingWindowSeconds { get; init; } = 30;
 
     public bool HasValidFeedNames()
     {
-        var names = new List<string?> { TopFeedName, LowerFeedName };
-        if (!string.IsNullOrWhiteSpace(LowerSecondaryFeedName))
-            names.Add(LowerSecondaryFeedName);
-
+        string[] names = [Bay1FeedName, Bay2FeedName, Bay3FeedName];
         return names.All(name => name?.Trim().Length is >= 1 and <= 80)
-            && names.Select(name => name!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count;
+            && names.Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Length;
     }
 }

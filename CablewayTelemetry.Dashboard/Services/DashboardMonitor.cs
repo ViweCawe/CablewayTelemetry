@@ -36,19 +36,21 @@ public sealed class DashboardMonitor(
             var window = TimeSpan.FromSeconds(options.PairingWindowSeconds);
 
             // Include neighbouring departures so a pair can cross midnight.
-            var rows = await repository.ReadAsync(options.TopFeedName.Trim(), options.LowerFeedName.Trim(),
-                options.LowerSecondaryFeedName?.Trim(), from - window, to + window, cancellationToken);
+            var rows = await repository.ReadAsync(options.Bay1FeedName.Trim(), options.Bay2FeedName.Trim(),
+                options.Bay3FeedName.Trim(), from - window, to + window, cancellationToken);
 
-            var top = ForStation(rows.Departures, "Top");
-            var lower = ForStation(rows.Departures, "Lower");
+            var top = ForDirection(rows.Departures, goingDown: true);
+            var lower = ForDirection(rows.Departures, goingDown: false);
             var departures = CablewayTrips.Pair(top, lower, window)
                 .Where(cycle => cycle.AtLocal >= from && cycle.AtLocal < to)
-                .ToLookup(cycle => cycle.AtLocal.Hour);
+                .OrderBy(cycle => cycle.AtLocal)
+                .ToArray();
+            var byHour = departures.ToLookup(cycle => cycle.AtLocal.Hour);
             var hours = Enumerable.Range(0, 24).Select(hour => new HourlyTrips(
-                hour, departures[hour].Count(), departures[hour].Count(cycle => !cycle.BothCabinsReported)))
+                hour, byHour[hour].Count(), byHour[hour].Count(cycle => !cycle.BothCabinsReported)))
                 .ToArray();
 
-            state.Set(new(new DashboardSnapshot(from, nowLocal.Hour, rows.Stations, rows.Readings, hours), null));
+            state.Set(new(new DashboardSnapshot(from, nowLocal.Hour, rows.Stations, rows.Readings, hours, departures), null));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -63,9 +65,9 @@ public sealed class DashboardMonitor(
         }
     }
 
-    private static DashboardDepartureRow[] ForStation(
-        IEnumerable<DashboardDepartureRow> departures, string station) =>
-        departures.Where(row => row.Station == station)
+    private static DashboardDepartureRow[] ForDirection(
+        IEnumerable<DashboardDepartureRow> departures, bool goingDown) =>
+        departures.Where(row => (row.BayNumber == 3) == goingDown)
             .OrderBy(row => row.EndedAtLocal)
             .ThenBy(row => row.TripId)
             .ToArray();

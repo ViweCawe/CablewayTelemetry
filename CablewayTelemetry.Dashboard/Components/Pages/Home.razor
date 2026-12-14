@@ -2,7 +2,6 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @inject DashboardState Dashboard
-@inject Microsoft.Extensions.Options.IOptions<DashboardOptions> Settings
 
 <PageTitle>Cableway Telemetry</PageTitle>
 
@@ -28,20 +27,18 @@
 
     @if (update.Data is { } snapshot)
     {
-        <section class="station-grid" aria-label="Live station loads">
+        <section class="station-grid" aria-label="Live bay loads">
             @foreach (var station in snapshot.Stations)
             {
                 var percentage = station.CarKg is { } kg ? 100 * kg / station.RatedCapacityKg : (decimal?)null;
 
-                <article class="panel station-card" @key="station.Station">
+                var latest = snapshot.Readings.FirstOrDefault(reading => reading.BayNumber == station.BayNumber);
+
+                <article class="panel station-card" @key="station.BayNumber">
                     <header class="card-title">
                         <div>
-                            <h2>@station.Station station</h2>
-                            <p class="feed-name">Cabin totals from @station.FeedName</p>
-                            @if (station.Station == "Lower" && !string.IsNullOrWhiteSpace(Settings.Value.LowerSecondaryFeedName))
-                            {
-                                <p class="feed-name">Additional scale readings from @Settings.Value.LowerSecondaryFeedName.Trim()</p>
-                            }
+                            <h2>Bay @station.BayNumber</h2>
+                            <p class="feed-name">@(station.BayNumber == 3 ? "Top station · Down" : "Lower station · Up")</p>
                         </div>
                         <span class="load-state @(station.LoadStatus == "Boarding" ? "boarding" : "")">@station.LoadStatus</span>
                     </header>
@@ -61,7 +58,12 @@
                     </div>
                     <progress class="@(percentage > 100 ? "over-capacity" : "")"
                               max="100" value="@CssNumber(Math.Clamp(percentage ?? 0, 0, 100))"
-                              aria-label="@($"{station.Station} station capacity used")"></progress>
+                              aria-label="@($"Bay {station.BayNumber} capacity used")"></progress>
+                    @if (latest is not null)
+                    {
+                        <p class="latest-reading">Latest @(latest.FeedType == "C" ? "crossing" : "manual adjustment")
+                            <strong>@FormatWeight(latest.WeightKg) kg</strong> at @latest.DeviceAtLocal.ToString("HH:mm:ss")</p>
+                    }
                     <footer class="station-footer">
                         @if (station.PreviousDepartureAtLocal is { } departure)
                         {
@@ -113,6 +115,8 @@
             </div>
         </section>
 
+        <TripComparison Departures="snapshot.Departures" />
+
         <section class="panel readings" aria-labelledby="readings-heading">
             <header class="section-header">
                 <div>
@@ -131,8 +135,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">Time</th>
-                                <th scope="col">Station</th>
-                                <th scope="col">Scale feed</th>
+                                <th scope="col">Bay</th>
                                 <th scope="col">Event</th>
                                 <th scope="col">Weight (kg)</th>
                                 <th scope="col">People change</th>
@@ -145,8 +148,7 @@
                             {
                                 <tr @key="row.RawFrameId">
                                     <td><time>@row.DeviceAtLocal.ToString("HH:mm:ss")</time></td>
-                                    <td><span class="station-label @row.Station.ToLowerInvariant()">@row.Station</span></td>
-                                    <td>@row.FeedName</td>
+                                    <td><span class="bay-label bay-@row.BayNumber">Bay @row.BayNumber</span></td>
                                     <td>@(row.FeedType == "C" ? "Crossing" : "Manual adjustment")</td>
                                     <td>@FormatWeight(row.WeightKg)</td>
                                     <td>@row.People.ToString("+0;-0;0", CultureInfo.InvariantCulture)</td>

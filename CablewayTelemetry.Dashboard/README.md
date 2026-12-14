@@ -1,55 +1,27 @@
 # Cableway dashboard
 
-## First run on Windows
+## Run in Visual Studio
 
-1. Open **CablewayTelementryApp.slnx** in Visual Studio. Build and publish **CablewayTelemetry.Database** to the SQL Server database where the Ingestor saves raw frames. The dashboard uses the new **dbo.spScaleDashboard_Get** procedure.
-2. In SSMS, check the two feed names to show on the dashboard:
-
-   ~~~sql
-   SELECT FeedName, HostAddress, TcpPort
-   FROM dbo.ScaleFeed
-   ORDER BY FeedName;
-   ~~~
-
-   Choose one feed that reports the whole cabin total for each station. At Lower, you can also configure a second scale to show its crossings and adjustments. The second feed's totals are excluded from the trip count. The names in the next step must match **FeedName** in that database.
-
-   To compare the original Lower trip totals for a supervised departure, run this query after both feeds have been collected. Compare the two totals with the whole-cabin figure on the indicator, using a departure where both scales were used. In a **T** line, field 10 is total people, field 11 is total kg, and fields 8 and 9 are groups on lanes A and B.
-
-   ~~~sql
-   SELECT TOP (60) FeedName, ReceivedAtUtc, IncomingLine
-   FROM dbo.vwScaleTripEvents
-   WHERE FeedName IN (N'Bay1', N'Bay 1', N'Bay 2') AND FeedType = 'T'
-   ORDER BY RawFrameId DESC;
-   ~~~
-3. From the repository root in Git Bash, set the dashboard’s development settings. This example uses the same LocalDB database name as the collector. Replace the server or database if yours differs, and change the two feed names to your own values.
+1. Open **CablewayTelementryApp.slnx**. Build and publish **CablewayTelemetry.Database** to the SQL Server database used by the Ingestor. Publish again after updating the dashboard procedure.
+2. Set the dashboard connection string and match each bay to its exact **dbo.ScaleFeed.FeedName**. These commands are for Git Bash from the solution folder and show the LocalDB configuration:
 
    ~~~bash
    dotnet user-secrets set --project CablewayTelemetry.Dashboard "ConnectionStrings:CablewayTelemetry" 'Server=(localdb)\MSSQLLocalDB;Database=CablewayTelemetaryDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
-   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:TopFeedName" "Top"
-   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:LowerFeedName" "Lower"
+   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay1FeedName" "Bay1"
+   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay2FeedName" "Bay 2"
+   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay3FeedName" "Bay 3"
    ~~~
 
-   If you have another Lower scale, set **Dashboard:LowerSecondaryFeedName** to its exact feed name. Use **Dashboard:LowerFeedName** for the verified full-cabin source.
+   If the recorded feed is **Bay 1** with a space, use that exact name for **Dashboard:Bay1FeedName**.
+3. Set **CablewayTelemetry.Dashboard** as the startup project, run the **http** profile, and open **http://localhost:5274**.
+4. Keep one Ingestor process running per feed. Build the Ingestor before starting the three processes. Then use **dotnet run --no-build --project CablewayTelemetry.Ingestor** in three terminals, once per bay.
 
-   The certificate setting above is for the local development instance.
-4. Start **CablewayTelemetry.Dashboard** in Visual Studio with the **http** profile, or run the command below. Open **http://localhost:5274**.
+The cards show live people and weight for each scale. The comparison chart has **Weight** and **People** modes. Its x-axis uses the trip sequence for the current South African day. A point appears only when the named bay supplied a completed cabin total.
 
-   ~~~bash
-   dotnet run --project CablewayTelemetry.Dashboard --launch-profile http
-   ~~~
+## How trips are counted
 
-5. Keep an Ingestor running for each displayed feed. Launch each instance in a separate terminal and choose a different feed name, using the same database as the dashboard.
+Bay 1 and Bay 2 are the two Lower bays going up. Bay 3 is the Top bay going down. A cableway movement can contain one Lower total and one Bay 3 total. The two Lower bays never pair with each other, and each total can be paired only once. Matching uses the indicator’s timestamps, with a default tolerance of **30 seconds**. The pairs preserve departure order and favour closer reports when both Lower bays are candidates.
 
-   ~~~bash
-   dotnet run --project CablewayTelemetry.Ingestor
-   ~~~
+A reported departure with a missing counterpart counts once and is marked as having one cabin report. A late matching total completes that trip. If a cabin reports an empty load, the chart shows its zero. Missing reports leave gaps in the plotted points.
 
-A crossing or manual adjustment updates the people and weight shown for its station. A completed load updates the station’s last departure and the hourly chart. The chart shows the current South African day.
-
-## How the live dashboard works
-
-The TCP collectors write to SQL Server. The dashboard reads both stations through one parameterized Dapper call per second, shared by all open browser tabs. When those results change, Blazor sends the browser an update through its existing SignalR connection. The dashboard keeps the last successful snapshot visible if a database read fails.
-
-The dashboard reads completed loads from the two configured cabin-total feeds in indicator time order. It matches one Top total with one Lower total within **30 seconds** and assigns the earlier timestamp to the trip. One available total still counts as a movement. A matching total received later joins that movement. An empty cabin with a zero total also pairs normally. The chart notes movements for which only one cabin reported.
-
-Keep both indicator clocks aligned. If paired totals consistently arrive more than 30 seconds apart according to their indicator timestamps, set **Dashboard:PairingWindowSeconds** in development settings and restart the dashboard. Clock drift or a window large enough to overlap separate departures can affect the estimate.
+Keep the three indicator clocks aligned. Set **Dashboard:PairingWindowSeconds** and restart the dashboard if the observed time difference between paired totals warrants changing the window.

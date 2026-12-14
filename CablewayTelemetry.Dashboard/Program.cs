@@ -8,7 +8,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddOptions<DashboardOptions>()
     .BindConfiguration("Dashboard")
     .Validate(options => options.HasValidFeedNames(),
-        "Configure distinct Top and Lower cabin-total feeds and, optionally, a second Lower readings feed.")
+        "Configure one distinct scale feed for each of Bay 1, Bay 2, and Bay 3.")
     .Validate(options => options.PairingWindowSeconds is >= 1 and <= 180,
         "Set the pairing window to 1–180 seconds.")
     .ValidateOnStart();
