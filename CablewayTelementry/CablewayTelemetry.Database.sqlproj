@@ -75,6 +75,8 @@
     <Build Include="StroredProcedures\spScaleReading_Backfill.sql" />
     <Build Include="Views\vwScaleCarLoads.sql" />
     <Build Include="Views\vwScaleCountedCrossings.sql" />
+    <Build Include="Views\vwScaleLiveReadings.sql" />
+    <Build Include="Views\vwScaleTripEvents.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
   </ItemGroup>
 </Project>
