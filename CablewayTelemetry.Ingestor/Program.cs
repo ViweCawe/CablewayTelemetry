@@ -22,20 +22,6 @@ var connectionString = new SqlConnectionStringBuilder
 
 var data = new ScaleRawFrameData(connectionString);
 
-Console.Write("Indicator IP from PuTTY: ");
-var indicatorHost = Console.ReadLine()?.Trim();
-
-Console.Write("Indicator port from PuTTY: ");
-var portText = Console.ReadLine();
-
-if (string.IsNullOrWhiteSpace(indicatorHost) ||
-    !int.TryParse(portText, out int port) ||
-    port is < 1 or > 65535)
-{
-    Console.WriteLine("Enter an IP address and a valid port.");
-    return;
-}
-
 Console.Write("Feed name, for example Lower Station Detail: ");
 var feedName = Console.ReadLine()?.Trim();
 
@@ -44,6 +30,16 @@ if (string.IsNullOrWhiteSpace(feedName) || feedName.Length > 80)
     Console.WriteLine("Enter a feed name of 1–80 characters.");
     return;
 }
+
+ScaleFeedEndpoint? endpoint = await data.GetFeedAsync(feedName);
+if (endpoint is null)
+{
+    Console.WriteLine($"Feed '{feedName}' is missing from dbo.ScaleFeed.");
+    return;
+}
+
+string indicatorHost = endpoint.HostAddress;
+int port = endpoint.TcpPort;
 
 using var stop = new CancellationTokenSource();
 
@@ -140,6 +136,15 @@ async Task ReadAndSaveAsync(NetworkStream stream, CancellationToken cancellation
 
             long id = await data.InsertAsync(feedName, rawBytes, receivedAtUtc);
             Console.WriteLine($"Saved RawFrameId {id}");
+            try
+            {
+                await data.ClassifyAsync(id, cancellationToken);
+            }
+            catch (SqlException ex)
+            {
+                Console.WriteLine($"Raw frame {id} was saved. Classification failed: {ex.Message}");
+            }
+
 
             string[] fields = text.Split(',');
             var culture = CultureInfo.InvariantCulture;

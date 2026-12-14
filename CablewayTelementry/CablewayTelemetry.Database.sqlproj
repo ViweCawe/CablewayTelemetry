@@ -66,10 +66,13 @@
     <Build Include="Tables\ScaleRawFrame.sql" />
     <Build Include="StroredProcedures\spScaleRawFrame_Insert.sql" />
     <Build Include="Functions\fnScaleNormalizeBootId.sql" />
-    <Build Include="Indexes\IX_ScaleReading_CompletedCar.sql" />
+    <Build Include="Indexes\IX_ScaleTrip_Completed.sql" />
     <Build Include="StroredProcedures\spScaleReading_ClassifyRawFrame.sql" />
     <Build Include="Tables\ScaleFeed.sql" />
     <Build Include="Tables\ScaleReading.sql" />
+    <Build Include="Tables\ScaleTrip.sql" />
+    <Build Include="StroredProcedures\spScaleFeed_GetByName.sql" />
+    <Build Include="StroredProcedures\spScaleReading_Backfill.sql" />
     <Build Include="Views\vwScaleCarLoads.sql" />
     <Build Include="Views\vwScaleCountedCrossings.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
