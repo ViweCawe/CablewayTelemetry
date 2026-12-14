@@ -5,4 +5,5 @@
     <Deploy />
   </Project>
   <Project Path="CablewayTelemetry.Ingestor/CablewayTelemetry.Ingestor.csproj" Id="2bf024c4-d206-4dc5-9e0e-26c31f6b9ee2" />
+  <Project Path="CablewayTelemetry.Dashboard/CablewayTelemetry.Dashboard.csproj" />
 </Solution>

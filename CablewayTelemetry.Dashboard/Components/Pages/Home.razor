@@ -1,0 +1,198 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject DashboardState Dashboard
+
+<PageTitle>Cableway Telemetry</PageTitle>
+
+<main class="dashboard">
+    <header class="page-header">
+        <div>
+            <h1>Cableway telemetry</h1>
+            @if (update.Data is { } displayed)
+            {
+                <p>@displayed.DayLocal.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture) · SAST</p>
+            }
+        </div>
+        <div class="live-status @(update is { Message: null, Data: not null } ? "available" : "")" role="status">
+            <span class="status-dot" aria-hidden="true"></span>
+            @(update.Message is not null ? "Database feed unavailable" : update.Data is null ? "Connecting to database" : "Live database feed")
+        </div>
+    </header>
+
+    @if (update.Message is not null)
+    {
+        <p class="notice" role="status">@update.Message</p>
+    }
+
+    @if (update.Data is { } snapshot)
+    {
+        <section class="station-grid" aria-label="Live station loads">
+            @foreach (var station in snapshot.Stations)
+            {
+                var percentage = station.CarKg is { } kg ? 100 * kg / station.RatedCapacityKg : (decimal?)null;
+
+                <article class="panel station-card" @key="station.Station">
+                    <header class="card-title">
+                        <div>
+                            <h2>@station.Station station</h2>
+                            <p class="feed-name">@station.FeedName</p>
+                        </div>
+                        <span class="load-state @(station.LoadStatus == "Boarding" ? "boarding" : "")">@station.LoadStatus</span>
+                    </header>
+                    <dl class="station-metrics">
+                        <div>
+                            <dt>People aboard</dt>
+                            <dd>@(station.CarPeople?.ToString("N0", CultureInfo.InvariantCulture) ?? "—")</dd>
+                        </div>
+                        <div>
+                            <dt>Weight aboard</dt>
+                            <dd>@FormatWeight(station.CarKg) <span>kg</span></dd>
+                        </div>
+                    </dl>
+                    <div class="capacity-label">
+                        <span>Capacity used</span>
+                        <span>@(percentage is null ? "—" : percentage.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%") of @FormatWhole(station.RatedCapacityKg) kg</span>
+                    </div>
+                    <progress class="@(percentage > 100 ? "over-capacity" : "")"
+                              max="100" value="@CssNumber(Math.Clamp(percentage ?? 0, 0, 100))"
+                              aria-label="@($"{station.Station} station capacity used")"></progress>
+                    <footer class="station-footer">
+                        @if (station.PreviousDepartureAtLocal is { } departure)
+                        {
+                            <span>Last departure <strong>@departure.ToString("HH:mm")</strong></span>
+                            <span>@station.PreviousPeople people · @FormatWeight(station.PreviousKg) kg</span>
+                        }
+                        else if (station.LastReadingAtLocal is { } readingAt)
+                        {
+                            <span>Last reading <strong>@readingAt.ToString("HH:mm:ss")</strong></span>
+                        }
+                    </footer>
+                </article>
+            }
+        </section>
+
+        var hourCount = Math.Max(snapshot.CurrentHour,
+            snapshot.Hours.Where(hour => hour.Trips > 0).Select(hour => hour.Hour).DefaultIfEmpty(0).Max()) + 1;
+        var hours = snapshot.Hours.Take(hourCount).ToArray();
+        var max = Math.Max(1, hours.Max(hour => hour.Trips));
+        var singleCabin = hours.Sum(hour => hour.AwaitingSecondTotal);
+
+        <section class="panel activity" aria-labelledby="activity-heading">
+            <header class="section-header">
+                <div>
+                    <h2 id="activity-heading">Trips per hour</h2>
+                    <p>One trip per synchronized departure</p>
+                </div>
+                <div class="day-total"><strong>@hours.Sum(hour => hour.Trips)</strong><span>trips today</span></div>
+            </header>
+            @if (singleCabin > 0)
+            {
+                <p class="pairing-note">@singleCabin with a report from one cabin</p>
+            }
+            <div class="chart-scroll">
+                <ol class="hour-chart" aria-label="Trips per hour today">
+                    @foreach (var hour in hours)
+                    {
+                        <li class="hour-column @(hour.Hour == snapshot.CurrentHour ? "current-hour" : "")"
+                            aria-label="@($"{hour.Hour:00}:00, {hour.Trips} trips")">
+                            <div class="bar-area">
+                                <div class="hour-bar" style="@($"--height:{CssNumber(100m * hour.Trips / max)}%")">
+                                    <span>@hour.Trips</span>
+                                </div>
+                            </div>
+                            <time>@($"{hour.Hour:00}:00")</time>
+                        </li>
+                    }
+                </ol>
+            </div>
+        </section>
+
+        <section class="panel readings" aria-labelledby="readings-heading">
+            <header class="section-header">
+                <div>
+                    <h2 id="readings-heading">Live readings</h2>
+                    <p>Latest crossings and manual adjustments</p>
+                </div>
+            </header>
+            @if (snapshot.Readings.Count == 0)
+            {
+                <p class="empty-readings">Waiting for the first scale reading.</p>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table aria-labelledby="readings-heading">
+                        <thead>
+                            <tr>
+                                <th scope="col">Time</th>
+                                <th scope="col">Station</th>
+                                <th scope="col">Event</th>
+                                <th scope="col">Weight (kg)</th>
+                                <th scope="col">People change</th>
+                                <th scope="col">Cabin weight (kg)</th>
+                                <th scope="col">People aboard</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in snapshot.Readings)
+                            {
+                                <tr @key="row.RawFrameId">
+                                    <td><time>@row.DeviceAtLocal.ToString("HH:mm:ss")</time></td>
+                                    <td><span class="station-label @row.Station.ToLowerInvariant()">@row.Station</span></td>
+                                    <td>@(row.FeedType == "C" ? "Crossing" : "Manual adjustment")</td>
+                                    <td>@FormatWeight(row.WeightKg)</td>
+                                    <td>@row.People.ToString("+0;-0;0", CultureInfo.InvariantCulture)</td>
+                                    <td>@FormatWeight(row.CarKg)</td>
+                                    <td>@row.CarPeople</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    else if (update.Message is null)
+    {
+        <p class="notice">Loading station data…</p>
+    }
+</main>
+
+@code {
+    private DashboardUpdate update = new(null, null);
+    private bool disposed;
+
+    protected override void OnInitialized()
+    {
+        Dashboard.Changed += Refresh;
+        update = Dashboard.Current;
+    }
+
+    private void Refresh()
+    {
+        _ = InvokeAsync(() =>
+        {
+            if (disposed)
+                return;
+
+            update = Dashboard.Current;
+            StateHasChanged();
+        });
+    }
+
+    private static string FormatWeight(decimal? weight) =>
+        weight?.ToString("N1", CultureInfo.InvariantCulture) ?? "—";
+
+    private static string FormatWhole(decimal number) =>
+        number.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string CssNumber(decimal number) =>
+        number.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        disposed = true;
+        Dashboard.Changed -= Refresh;
+    }
+}
