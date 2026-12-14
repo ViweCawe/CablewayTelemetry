@@ -26,14 +26,20 @@ public sealed class ScaleRawFrameData(string connectionString)
             "dbo.spScaleRawFrame_Insert", parameters, commandType: CommandType.StoredProcedure);
     }
 
-    public async Task ClassifyAsync(long rawFrameId, CancellationToken cancellationToken)
+    public async Task<string> ClassifyAsync(long rawFrameId, CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
+        var parameters = new DynamicParameters();
+        parameters.Add("RawFrameId", rawFrameId, DbType.Int64);
+        parameters.Add("Outcome", dbType: DbType.AnsiString, direction: ParameterDirection.Output, size: 20);
+
         await connection.ExecuteAsync(new CommandDefinition(
             "dbo.spScaleReading_ClassifyRawFrame",
-            new { RawFrameId = rawFrameId },
+            parameters,
             commandType: CommandType.StoredProcedure,
             cancellationToken: cancellationToken));
+
+        return parameters.Get<string>("Outcome");
     }
 }
 

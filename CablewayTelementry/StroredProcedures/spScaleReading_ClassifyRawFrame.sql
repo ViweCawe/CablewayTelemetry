@@ -1,5 +1,6 @@
 CREATE PROCEDURE dbo.spScaleReading_ClassifyRawFrame
-    @RawFrameId bigint
+    @RawFrameId bigint,
+    @Outcome varchar(20) = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -9,6 +10,7 @@ BEGIN
     SELECT @FeedName = FeedName, @Line = CONVERT(varchar(max), RawBytes)
     FROM dbo.ScaleRawFrame WHERE RawFrameId = @RawFrameId;
 
+    SET @Outcome = 'RawFrameNotFound';
     IF @Line IS NULL
         RETURN;
 
@@ -16,6 +18,7 @@ BEGIN
         SET @Line = LEFT(@Line, DATALENGTH(@Line) - 2);
 
     DECLARE @FeedType char(1) = LEFT(@Line, 1);
+    SET @Outcome = 'RawOnly';
     IF SUBSTRING(@Line, 2, 1) <> ',' OR @FeedType NOT IN ('C', 'M', 'B', 'T')
         RETURN;
 
@@ -24,6 +27,7 @@ BEGIN
     SELECT CONVERT(int, [key]) + 1, NULLIF(LTRIM(RTRIM(CONVERT(varchar(max), value))), '')
     FROM OPENJSON(N'["' + REPLACE(STRING_ESCAPE(CONVERT(nvarchar(max), @Line), 'json'), ',', '","') + N'"]');
 
+    SET @Outcome = 'InvalidFrame';
     DECLARE @RequiredFields int = CASE @FeedType WHEN 'C' THEN 13 WHEN 'M' THEN 9 WHEN 'B' THEN 7 ELSE 19 END;
     IF (SELECT COUNT(*) FROM @Field WHERE Position <= @RequiredFields
         AND (FieldValue IS NOT NULL OR (@FeedType = 'C' AND Position = 10))) <> @RequiredFields
@@ -68,10 +72,12 @@ BEGIN
 
     IF @FeedId IS NULL
     BEGIN
+        SET @Outcome = 'FeedNotRegistered';
         COMMIT TRANSACTION;
         RETURN;
     END;
 
+    SET @Outcome = 'AlreadyProcessed';
     IF @FeedType IN ('B', 'T')
     BEGIN
         SELECT @TripId = TripId
@@ -83,6 +89,7 @@ BEGIN
             INSERT dbo.ScaleTrip (FeedId, BootId, StartedAtLocal, MaxKg)
             VALUES (@FeedId, @BootId, @StartedAt, @MaxKg);
             SET @TripId = CONVERT(bigint, SCOPE_IDENTITY());
+            SET @Outcome = 'LoadOpened';
         END;
 
         IF @FeedType = 'T'
@@ -94,6 +101,7 @@ BEGIN
 
             IF @@ROWCOUNT = 1
             BEGIN
+                SET @Outcome = 'TripCompleted';
                 -- A total includes its start time, so it can link rows collected before a B was seen.
                 DECLARE @PreviousEndSequenceNo bigint;
                 SELECT @PreviousEndSequenceNo = MAX(EndSequenceNo) FROM dbo.ScaleTrip
@@ -124,6 +132,7 @@ BEGIN
 
         INSERT dbo.ScaleReading (RawFrameId, FeedId, TripId, FeedType, BootId, SequenceNo, DeviceAtLocal, CrossingNumber, WeightKg, People, CarKg, CarPeople)
         VALUES (@RawFrameId, @FeedId, @TripId, @FeedType, @BootId, @SequenceNo, @At, @CrossingNumber, @WeightKg, @People, @CarKg, @CarPeople);
+        SET @Outcome = 'ReadingSaved';
     END;
 
     COMMIT TRANSACTION;

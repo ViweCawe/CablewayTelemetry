@@ -2,7 +2,6 @@
 using Microsoft.Data.SqlClient;
 using System.Net.Sockets;
 using System.Text;
-using System.Globalization;
 
 Console.Write("Enter the SQL Server name you use in SSMS: ");
 var server = Console.ReadLine()?.Trim();
@@ -138,26 +137,13 @@ async Task ReadAndSaveAsync(NetworkStream stream, CancellationToken cancellation
             Console.WriteLine($"Saved RawFrameId {id}");
             try
             {
-                await data.ClassifyAsync(id, cancellationToken);
+                string outcome = await data.ClassifyAsync(id, cancellationToken);
+                if (outcome != "RawOnly")
+                    Console.WriteLine($"RawFrameId {id} | {outcome}");
             }
             catch (SqlException ex)
             {
                 Console.WriteLine($"Raw frame {id} was saved. Classification failed: {ex.Message}");
-            }
-
-
-            string[] fields = text.Split(',');
-            var culture = CultureInfo.InvariantCulture;
-
-            if (fields.Length >= 13 && fields[0] == "C"
-                && decimal.TryParse(fields[7], NumberStyles.Number, culture, out var crossingKg)
-                && int.TryParse(fields[8], NumberStyles.Integer, culture, out var peopleCounted)
-                && decimal.TryParse(fields[10], NumberStyles.Number, culture, out var carKg)
-                && int.TryParse(fields[11], NumberStyles.Integer, culture, out var carPeople))
-            {
-                Console.WriteLine(
-                    $"Crossing: {crossingKg:F1} kg, counts as {peopleCounted}. " +
-                    $"Car total: {carKg:F1} kg, {carPeople} people.");
             }
         }
     }
