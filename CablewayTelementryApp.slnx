@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="CablewayTelementary.DataLibrary/CablewayTelemetry.DataLibrary.csproj" Id="04fe43a1-6d40-46bf-9f66-6038b337d30e" />
+  <Project Path="CablewayTelementry/CablewayTelemetry.Database.sqlproj" Id="030911a5-81af-48d5-b82d-68c494d96d48">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="CablewayTelemetry.Ingestor/CablewayTelemetry.Ingestor.csproj" Id="2bf024c4-d206-4dc5-9e0e-26c31f6b9ee2" />
+</Solution>
