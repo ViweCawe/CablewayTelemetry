@@ -1,150 +1,79 @@
-﻿using CablewayTelemetry.DataLibrary.Data;
+using CablewayTelemetry.DataLibrary.Data;
+using CablewayTelemetry.Ingestor;
 using Microsoft.Data.SqlClient;
-using System.Net.Sockets;
-using System.Text;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
-Console.Write("Enter the SQL Server name you use in SSMS: ");
-var server = Console.ReadLine()?.Trim();
+string? connectionString;
+string[] feedNames;
 
-if (string.IsNullOrWhiteSpace(server))
+if (args.Contains("--all", StringComparer.OrdinalIgnoreCase))
 {
-    Console.WriteLine("A SQL Server name is required.");
-    return;
+    // Use the same connection string and feed overrides as the dashboard.
+    var configuration = Host.CreateApplicationBuilder().Configuration;
+    connectionString = configuration.GetConnectionString("CablewayTelemetry");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        Console.Error.WriteLine("Set ConnectionStrings:CablewayTelemetry in the Dashboard user secrets before starting all bays.");
+        return 1;
+    }
+
+    feedNames =
+    [
+        configuration["Dashboard:Bay1FeedName"]?.Trim() ?? "Bay 1",
+        configuration["Dashboard:Bay2FeedName"]?.Trim() ?? "Bay 2",
+        configuration["Dashboard:Bay3FeedName"]?.Trim() ?? "Bay 3: TS"
+    ];
+}
+else
+{
+    Console.Write("Enter the SQL Server name you use in SSMS: ");
+    var server = Console.ReadLine()?.Trim();
+    if (string.IsNullOrWhiteSpace(server))
+    {
+        Console.Error.WriteLine("A SQL Server name is required.");
+        return 1;
+    }
+
+    connectionString = new SqlConnectionStringBuilder
+    {
+        DataSource = server,
+        InitialCatalog = "CablewayTelemetaryDev",
+        IntegratedSecurity = true
+    }.ConnectionString;
+
+    Console.Write("Feed name, for example Bay 1: ");
+    feedNames = [Console.ReadLine()?.Trim() ?? ""];
 }
 
-var connectionString = new SqlConnectionStringBuilder
+if (feedNames.Any(name => name.Length is < 1 or > 80) ||
+    feedNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != feedNames.Length)
 {
-    DataSource = server,
-    InitialCatalog = "CablewayTelemetaryDev",
-    IntegratedSecurity = true
-}.ConnectionString;
-
-var data = new ScaleRawFrameData(connectionString);
-
-Console.Write("Feed name, for example Lower Station Detail: ");
-var feedName = Console.ReadLine()?.Trim();
-
-if (string.IsNullOrWhiteSpace(feedName) || feedName.Length > 80)
-{
-    Console.WriteLine("Enter a feed name of 1–80 characters.");
-    return;
+    Console.Error.WriteLine("Each feed needs a distinct name of 1–80 characters.");
+    return 1;
 }
-
-ScaleFeedEndpoint? endpoint = await data.GetFeedAsync(feedName);
-if (endpoint is null)
-{
-    Console.WriteLine($"Feed '{feedName}' is missing from dbo.ScaleFeed.");
-    return;
-}
-
-string indicatorHost = endpoint.HostAddress;
-int port = endpoint.TcpPort;
 
 using var stop = new CancellationTokenSource();
-
-ConsoleCancelEventHandler stopHandler = (_, args) =>
+ConsoleCancelEventHandler stopHandler = (_, eventArgs) =>
 {
-    args.Cancel = true;
+    eventArgs.Cancel = true;
     stop.Cancel();
 };
-
 Console.CancelKeyPress += stopHandler;
-Console.WriteLine("Collector running. Press Ctrl+C to stop.");
 
 try
 {
-    while (!stop.IsCancellationRequested)
-    {
-        try
-        {
-            using var client = new TcpClient();
-
-            using (var connectTimeout =
-                   CancellationTokenSource.CreateLinkedTokenSource(stop.Token))
-            {
-                connectTimeout.CancelAfter(TimeSpan.FromSeconds(10));
-
-                Console.WriteLine($"Connecting to {indicatorHost}:{port}...");
-                await client.ConnectAsync(indicatorHost, port, connectTimeout.Token);
-            }
-
-            client.Client.SetSocketOption(
-                SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-
-            Console.WriteLine("Connected. Listening for scale records.");
-
-            using NetworkStream stream = client.GetStream();
-            await ReadAndSaveAsync(stream, stop.Token);
-        }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
-        {
-            Console.WriteLine("Connection attempt timed out.");
-        }
-        catch (Exception ex) when (ex is SocketException or IOException)
-        {
-            Console.WriteLine($"Scale connection ended: {ex.Message}");
-        }
-
-        Console.WriteLine("Reconnecting in 3 seconds...");
-        await Task.Delay(TimeSpan.FromSeconds(3), stop.Token);
-    }
+    var collector = new ScaleCollector(new ScaleRawFrameData(connectionString));
+    Console.WriteLine($"Collecting {string.Join(", ", feedNames)}. Press Ctrl+C to stop.");
+    await Task.WhenAll(feedNames.Select(feed => collector.RunAsync(feed, stop.Token)));
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {
     Console.WriteLine("Collector stopped.");
-}
-catch (SqlException ex)
-{
-    Console.WriteLine($"SQL save could not be confirmed. Collector stopped: {ex.Message}");
 }
 finally
 {
     Console.CancelKeyPress -= stopHandler;
 }
 
-async Task ReadAndSaveAsync(NetworkStream stream, CancellationToken cancellationToken)
-{
-    var buffer = new byte[1024];
-    var line = new List<byte>();
-    const int maxLineBytes = 65_536;
-
-    while (true)
-    {
-        int bytesRead = await stream.ReadAsync(buffer.AsMemory(), cancellationToken);
-
-        if (bytesRead == 0)
-            throw new EndOfStreamException("The scale closed the connection.");
-
-        var receivedAtUtc = DateTime.UtcNow;
-
-        for (int i = 0; i < bytesRead; i++)
-        {
-            line.Add(buffer[i]);
-
-            if (line.Count > maxLineBytes)
-                throw new IOException("The incoming line exceeded 64 KiB.");
-
-            if (line.Count < 2 || line[^2] != 0x0D || line[^1] != 0x0A)
-                continue;
-
-            byte[] rawBytes = line.ToArray();
-            line.Clear();
-
-            string text = Encoding.ASCII.GetString(rawBytes, 0, rawBytes.Length - 2);
-            Console.WriteLine($"[{receivedAtUtc:O}] {feedName} | {text}");
-
-            long id = await data.InsertAsync(feedName, rawBytes, receivedAtUtc);
-            Console.WriteLine($"Saved RawFrameId {id}");
-            try
-            {
-                string outcome = await data.ClassifyAsync(id, cancellationToken);
-                if (outcome != "RawOnly")
-                    Console.WriteLine($"RawFrameId {id} | {outcome}");
-            }
-            catch (SqlException ex)
-            {
-                Console.WriteLine($"Raw frame {id} was saved. Classification failed: {ex.Message}");
-            }
-        }
-    }
-}
+return 0;

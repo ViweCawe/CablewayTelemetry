@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "Cableway - All Bays + Dashboard",
+    "Projects": [
+      {
+        "Path": "CablewayTelemetry.Ingestor\\CablewayTelemetry.Ingestor.csproj",
+        "Action": "Start",
+        "DebugTarget": "All bays"
+      },
+      {
+        "Path": "CablewayTelemetry.Dashboard\\CablewayTelemetry.Dashboard.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      }
+    ]
+  }
+]

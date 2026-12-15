@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Single feed": {
+      "commandName": "Project"
+    },
+    "All bays": {
+      "commandName": "Project",
+      "commandLineArgs": "--all",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

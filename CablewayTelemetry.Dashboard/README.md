@@ -13,8 +13,8 @@
    ~~~
 
    Set these values again if existing user secrets still use old feed names. Use **Bay 3: TS** when starting the Bay 3 Ingestor.
-3. Set **CablewayTelemetry.Dashboard** as the startup project, run the **http** profile, and open **http://localhost:5274**.
-4. Keep one Ingestor process running per feed. Build the Ingestor before starting the three processes. Then use **dotnet run --no-build --project CablewayTelemetry.Ingestor** in three terminals, once per bay.
+3. Stop any Ingestor consoles that were started separately. In Visual Studio’s startup dropdown, select **Cableway - All Bays + Dashboard** and press **F5**. The dashboard opens at **http://localhost:5274** and one Ingestor console starts all three collectors using the same User Secrets as the dashboard.
+4. Stop the Visual Studio debugging session before rebuilding either project. For a single-feed troubleshooting run, select the Ingestor’s **Single feed** profile.
 
 The cards show load summaries for each bay, including remaining people, last weight, and last admission or adjustment. The displayed load rating is 5,525 kg. The passenger limit comes from the B/T records when available and uses 65 for older records without that limit. The dashboard looks for each configured feed name, then accepts a space-insensitive match when there is exactly one candidate. If a card says **Feed not registered**, check the displayed name against **dbo.ScaleFeed** in the dashboard's database.
 

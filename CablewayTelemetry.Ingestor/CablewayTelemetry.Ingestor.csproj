@@ -5,9 +5,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <UserSecretsId>CablewayTelemetry.Dashboard</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\CablewayTelementary.DataLibrary\CablewayTelemetry.DataLibrary.csproj" />
   </ItemGroup>
 
