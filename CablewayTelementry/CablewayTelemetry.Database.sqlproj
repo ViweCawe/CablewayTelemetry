@@ -79,6 +79,8 @@
     <Build Include="Views\vwScaleTripEvents.sql" />
     <Build Include="Indexes\IX_ScaleReading_LatestByFeed.sql" />
     <Build Include="StroredProcedures\spScaleDashboard_Get.sql" />
+    <Build Include="StroredProcedures\spScaleDashboard_GetTripReadings.sql" />
+    <Build Include="Indexes\IX_ScaleReading_Trip.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
   </ItemGroup>
 </Project>

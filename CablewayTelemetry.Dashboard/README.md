@@ -18,14 +18,14 @@
 
 The cards show load summaries for each bay, including remaining people, last weight, and last admission or adjustment. The displayed load rating is 5,525 kg. The passenger limit comes from the B/T records when available and uses 65 for older records without that limit. The dashboard looks for each configured feed name, then accepts a space-insensitive match when there is exactly one candidate. If a card says **Feed not registered**, check the displayed name against **dbo.ScaleFeed** in the dashboard's database.
 
-Use **Viewing date** to review another South African day and **Trip** to view the latest or a previous movement. **Load activity** displays the latest 18 start/refresh events on that date. An older inferred start is labelled **Load start** until its saved B frame is replayed. The comparison chart has **Weight** and **People** modes. Its x-axis uses the trip sequence for the current South African day. A point appears only when the named bay supplied a completed cabin total.
+Use **Viewing date** for the board report and **Lower bay** and **Trip** to review a departure. Expand **Saved crossings and adjustments** to inspect the readings linked to the two cabin loads. The trip review reads the existing stored events, including multi-person crossings and manual adjustments. The final totals from the T records are used for reporting.
 
-## How trips are counted
+## How trips and board totals are counted
 
-Bay 1 and Bay 2 are the two Lower bays going up. Bay 3 is the Top bay going down. A cableway movement can contain one Lower total and one Bay 3 total. The two Lower bays never pair with each other, and each total can be paired only once. Matching uses the indicator’s timestamps, with a default tolerance of **30 seconds**. The pairs preserve departure order and favour closer reports when both Lower bays are candidates.
+Bay 1 and Bay 2 are the Lower bays going up. Bay 3 is the Top bay going down. Each completed Lower load counts as one Up, one Down and one cableway movement. Two Bay 1 departures and three Bay 2 departures therefore give five of each movement count. This includes empty cabins.
 
-A reported departure with a missing counterpart counts once and is marked as having one cabin report. A late matching total completes that trip. If a cabin reports an empty load, the chart shows its zero. Missing reports leave gaps in the plotted points.
+A Bay 3 total augments the movement with its load figures. The dashboard uses a one-to-one timestamp match to the Lower totals, with a default tolerance of **60 seconds**. An unmatched Bay 3 refresh alone does not increment movements. When no Bay 3 load total matches, the Down movement still counts and its load is shown as unavailable. A reported empty load is shown as zero.
 
-Keep the three indicator clocks aligned. Set **Dashboard:PairingWindowSeconds** and restart the dashboard if the observed time difference between paired totals warrants changing the window.
+The daily and trip weight and passenger totals add the reported cabin totals. **Average weight** divides the total recorded weight by total recorded passengers and includes any manual adjustments in the final totals. The board summary shows how many movements are missing the Down load total. The grouped **Cabin totals by departure** chart compares Up and Down on the same movement using weight or people, with the active Bay 1 or Bay 2 labelled.
 
-The hourly chart combines Bay 1 and Bay 2 as **Up** and uses Bay 3 as **Down**. Each directional report is counted at its own indicator time. The **Movements** series counts a matched Up and Down departure once, using the earlier timestamp.
+The movement count uses completed Lower records as its dispatch signal. Keep indicator clocks aligned for matching. Set **Dashboard:PairingWindowSeconds** and restart if the difference between paired indicator timestamps warrants changing the window.

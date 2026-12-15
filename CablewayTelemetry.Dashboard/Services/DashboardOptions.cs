@@ -5,7 +5,7 @@ public sealed class DashboardOptions
     public string Bay1FeedName { get; init; } = "Bay 1";
     public string Bay2FeedName { get; init; } = "Bay 2";
     public string Bay3FeedName { get; init; } = "Bay 3: TS";
-    public int PairingWindowSeconds { get; init; } = 30;
+    public int PairingWindowSeconds { get; init; } = 60;
 
     public bool HasValidFeedNames()
     {

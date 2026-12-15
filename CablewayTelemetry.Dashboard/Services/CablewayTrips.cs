@@ -2,17 +2,18 @@ using CablewayTelemetry.DataLibrary.Models;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
-public readonly record struct CablewayDeparture(
-    DateTime AtLocal, DashboardDepartureRow? Up, DashboardDepartureRow? Down)
+public readonly record struct CablewayDeparture(DashboardDepartureRow Up, DashboardDepartureRow? Down)
 {
-    public bool BothCabinsReported => Up is not null && Down is not null;
-
-    public DashboardDepartureRow? ForBay(int bayNumber) =>
-        bayNumber == 3 ? Down : Up?.BayNumber == bayNumber ? Up : null;
+    public DateTime AtLocal => Up.EndedAtLocal;
+    public bool BothCabinsReported => Down is not null;
 }
 
-public readonly record struct HourlyTrips(
-    int Hour, int Trips, int AwaitingSecondTotal, int UpTrips, int DownTrips);
+public readonly record struct HourlyTrips(int Hour, int Bay1Trips, int Bay2Trips)
+{
+    public int UpTrips => Bay1Trips + Bay2Trips;
+    public int DownTrips => UpTrips;
+    public int Trips => UpTrips;
+}
 
 public static class CablewayTrips
 {
@@ -51,8 +52,7 @@ public static class CablewayTrips
             if (difference <= window.Ticks &&
                 WithPair(scores[topIndex + 1, lowerIndex + 1], difference) == scores[topIndex, lowerIndex])
             {
-                yield return new CablewayDeparture(
-                    down.EndedAtLocal < up.EndedAtLocal ? down.EndedAtLocal : up.EndedAtLocal, up, down);
+                yield return new CablewayDeparture(up, down);
                 topIndex++;
                 lowerIndex++;
             }
@@ -60,21 +60,17 @@ public static class CablewayTrips
                 (scores[topIndex + 1, lowerIndex] == scores[topIndex, lowerIndex + 1] &&
                     down.EndedAtLocal <= up.EndedAtLocal))
             {
-                yield return new CablewayDeparture(down.EndedAtLocal, null, down);
                 topIndex++;
             }
             else
             {
-                yield return new CablewayDeparture(up.EndedAtLocal, up, null);
+                yield return new CablewayDeparture(up, null);
                 lowerIndex++;
             }
         }
 
-        for (; topIndex < top.Count; topIndex++)
-            yield return new CablewayDeparture(top[topIndex].EndedAtLocal, null, top[topIndex]);
-
         for (; lowerIndex < lower.Count; lowerIndex++)
-            yield return new CablewayDeparture(lower[lowerIndex].EndedAtLocal, lower[lowerIndex], null);
+            yield return new CablewayDeparture(lower[lowerIndex], null);
     }
 
     private static long Offset(DashboardDepartureRow first, DashboardDepartureRow second) =>

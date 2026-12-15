@@ -36,4 +36,18 @@ public sealed class DashboardData(string? connectionString)
         var events = (await result.ReadAsync<DashboardEventRow>()).AsList();
         return new DashboardRows(stations, departures, events);
     }
+
+    public async Task<IReadOnlyList<DashboardTripReading>> ReadTripAsync(
+        long upTripId, long? downTripId, CancellationToken cancellationToken)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        var rows = await connection.QueryAsync<DashboardTripReading>(new CommandDefinition(
+            "dbo.spScaleDashboard_GetTripReadings",
+            new { UpTripId = upTripId, DownTripId = downTripId },
+            commandType: CommandType.StoredProcedure,
+            commandTimeout: 5,
+            cancellationToken: cancellationToken));
+
+        return rows.AsList();
+    }
 }

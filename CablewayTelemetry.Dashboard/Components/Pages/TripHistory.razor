@@ -1,47 +1,53 @@
+@implements IDisposable
+@inject CablewayTelemetry.DataLibrary.Data.DashboardData Repository
+
 <section class="panel trip-history" aria-labelledby="trip-history-heading">
     <header class="section-header">
         <div>
-            <h2 id="trip-history-heading">Last and previous trips</h2>
-            <p>Compare the two cabin totals for a departure.</p>
+            <h2 id="trip-history-heading">Trip review</h2>
+            <p>Review cabin totals and the readings saved for a departure.</p>
         </div>
-        @if (Departures.Count > 0)
-        {
+        <div class="dashboard-tools">
             <label class="trip-picker">
-                <span>Trip</span>
-                <select @bind="selectedTripId" aria-label="Select trip">
-                    <option value="">Latest trip</option>
-                    @for (int i = Departures.Count - 1; i >= 0; i--)
-                    {
-                        var departure = Departures[i];
-                        <option value="@TripId(departure)">Trip @(i + 1) · @departure.AtLocal.ToString("HH:mm:ss")</option>
-                    }
+                <span>Lower bay</span>
+                <select aria-label="Filter by Lower bay" @bind="selectedBay" @bind:after="ChangeBayAsync">
+                    <option value="0">All Lower bays</option>
+                    <option value="1">Bay 1</option>
+                    <option value="2">Bay 2</option>
                 </select>
             </label>
-        }
+            @if (SelectedTrip() is not null)
+            {
+                <label class="trip-picker">
+                    <span>Trip</span>
+                    <select aria-label="Select trip" @bind="selectedTripId" @bind:after="LoadReadingsAsync">
+                        <option value="">Latest trip</option>
+                        @foreach (var trip in FilteredTrips().Reverse())
+                        {
+                            <option value="@trip.Up.TripId">@trip.AtLocal.ToString("HH:mm:ss") · Bay @trip.Up.BayNumber up</option>
+                        }
+                    </select>
+                </label>
+            }
+        </div>
     </header>
 
-    @if (Departures.Count == 0)
+    @if (SelectedTrip() is { } tripDetail)
     {
-        <p class="empty-readings">No completed trips for this date.</p>
-    }
-    else
-    {
-        var trip = Departures.LastOrDefault(d => selectedTripId.HasValue &&
-            (d.Up?.TripId == selectedTripId || d.Down?.TripId == selectedTripId));
-        if (trip.Up is null && trip.Down is null)
-            trip = Departures[^1];
-
+        var totals = LoadTotals.FromReports(new[] { tripDetail.Up, tripDetail.Down });
         <div class="trip-detail">
-            <p class="trip-time">Departed <strong>@trip.AtLocal.ToString("HH:mm:ss")</strong></p>
+            <p class="trip-time">Departed <strong>@tripDetail.AtLocal.ToString("HH:mm:ss")</strong></p>
             <div class="trip-cabins">
-                @foreach (var cabin in new[] { (Label: "Lower · Up", Report: trip.Up), (Label: "Top · Down", Report: trip.Down) })
+                @foreach (var cabin in new[] { (Label: "Lower · Up", Report: tripDetail.Up), (Label: "Top · Down", Report: tripDetail.Down) })
                 {
                     <div>
                         <span>@cabin.Label</span>
                         @if (cabin.Report is { } report)
                         {
+                            var cabinTotals = LoadTotals.FromReports(new[] { report });
                             <strong>Bay @report.BayNumber</strong>
-                            <span>@(report.TotalPeople?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") people · @(report.TotalKg?.ToString("N1", CultureInfo.InvariantCulture) ?? "—") kg</span>
+                            <span>@People(report.TotalPeople) people · @Weight(report.TotalKg) kg</span>
+                            <span>Average @Weight(cabinTotals.AverageKgPerPerson) kg/person</span>
                         }
                         else
                         {
@@ -50,7 +56,63 @@
                     </div>
                 }
             </div>
+            <dl class="trip-report-totals">
+                <div><dt>@(tripDetail.BothCabinsReported ? "Total people" : "Reported people")</dt><dd>@People(totals.People)</dd></div>
+                <div><dt>@(tripDetail.BothCabinsReported ? "Total weight" : "Reported weight")</dt><dd>@Weight(totals.WeightKg) kg</dd></div>
+                <div><dt>Average weight</dt><dd>@Weight(totals.AverageKgPerPerson) kg/person</dd></div>
+            </dl>
         </div>
+
+        @if (loading)
+        {
+            <p class="empty-readings" role="status">Loading saved readings…</p>
+        }
+        else if (loadFailed)
+        {
+            <p class="empty-readings" role="status">Could not load saved readings.
+                <button type="button" class="today-button" @onclick="RetryAsync">Retry</button>
+            </p>
+        }
+        else
+        {
+            <div class="trip-detail">
+                <details class="trip-readings">
+                    <summary>Saved crossings and adjustments (@readings.Count)</summary>
+                    @if (readings.Count == 0)
+                    {
+                        <p>No individual readings are linked to these cabin totals.</p>
+                    }
+                    else
+                    {
+                        <div class="table-scroll">
+                            <table>
+                                <thead><tr><th scope="col">Bay</th><th scope="col">Time</th><th scope="col">Event</th>
+                                    <th scope="col">Weight (kg)</th><th scope="col">People change</th><th scope="col">Weight aboard (kg)</th>
+                                    <th scope="col">People aboard</th></tr></thead>
+                                <tbody>
+                                    @foreach (var reading in readings)
+                                    {
+                                        <tr>
+                                            <td>Bay @(reading.TripId == tripDetail.Up.TripId ? tripDetail.Up.BayNumber : 3)</td>
+                                            <td>@reading.DeviceAtLocal.ToString("HH:mm:ss")</td>
+                                            <td>@(reading.FeedType == "M" ? "Manual adjustment" : $"Crossing {reading.CrossingNumber}")</td>
+                                            <td>@Weight(reading.WeightKg)</td>
+                                            <td>@reading.People.ToString("+0;-0;0", CultureInfo.InvariantCulture)</td>
+                                            <td>@Weight(reading.CarKg)</td>
+                                            <td>@People(reading.CarPeople)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </details>
+            </div>
+        }
+    }
+    else
+    {
+        <p class="empty-readings">No completed trips match this date and bay.</p>
     }
 </section>
 
@@ -59,9 +121,81 @@
     public IReadOnlyList<CablewayDeparture> Departures { get; set; } = [];
 
     private long? selectedTripId;
+    private int selectedBay;
+    private (long Up, long? Down)? requested;
+    private CancellationTokenSource? pending;
+    private IReadOnlyList<DashboardTripReading> readings = [];
+    private bool loading;
+    private bool loadFailed;
 
-    private long TripId(CablewayDeparture departure) =>
-        selectedTripId is { } selected && departure.Down?.TripId == selected
-            ? selected
-            : departure.Up?.TripId ?? departure.Down!.TripId;
+    protected override Task OnParametersSetAsync() => LoadReadingsAsync();
+
+    private IEnumerable<CablewayDeparture> FilteredTrips() =>
+        Departures.Where(trip => selectedBay == 0 || selectedBay == trip.Up.BayNumber);
+
+    private CablewayDeparture? SelectedTrip() => FilteredTrips()
+        .Select(trip => (CablewayDeparture?)trip)
+        .LastOrDefault(trip => selectedTripId is null || trip?.Up.TripId == selectedTripId);
+
+    private Task ChangeBayAsync()
+    {
+        selectedTripId = null;
+        return LoadReadingsAsync();
+    }
+
+    private Task RetryAsync()
+    {
+        requested = null;
+        return LoadReadingsAsync();
+    }
+
+    private async Task LoadReadingsAsync()
+    {
+        var trip = SelectedTrip();
+        (long Up, long? Down)? key = trip is { } departure
+            ? (departure.Up.TripId, departure.Down?.TripId)
+            : null;
+        if (key == requested)
+            return;
+
+        requested = key;
+        pending?.Cancel();
+        readings = [];
+        loadFailed = false;
+        loading = key is not null;
+        if (key is not { } ids)
+            return;
+
+        using var request = new CancellationTokenSource();
+        pending = request;
+        try
+        {
+            var rows = await Repository.ReadTripAsync(ids.Up, ids.Down, request.Token);
+            if (!request.IsCancellationRequested)
+                readings = rows;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested)
+                loadFailed = true;
+        }
+        finally
+        {
+            if (ReferenceEquals(pending, request))
+            {
+                pending = null;
+                loading = false;
+            }
+        }
+    }
+
+    private static string Weight(decimal? number) => number?.ToString("N1", CultureInfo.InvariantCulture) ?? "—";
+    private static string People(long? number) => number?.ToString("N0", CultureInfo.InvariantCulture) ?? "—";
+
+    public void Dispose()
+    {
+        pending?.Cancel();
+        pending = null;
+    }
 }

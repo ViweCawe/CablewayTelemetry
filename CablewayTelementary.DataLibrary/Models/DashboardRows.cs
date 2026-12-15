@@ -16,3 +16,7 @@ public sealed record DashboardRows(
     IReadOnlyList<DashboardStationRow> Stations,
     IReadOnlyList<DashboardDepartureRow> Departures,
     IReadOnlyList<DashboardEventRow> Events);
+
+public sealed record DashboardTripReading(
+    long TripId, DateTime DeviceAtLocal, string FeedType, int? CrossingNumber,
+    decimal WeightKg, int People, decimal CarKg, int CarPeople);

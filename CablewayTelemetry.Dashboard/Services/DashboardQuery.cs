@@ -28,13 +28,9 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
             .OrderBy(cycle => cycle.AtLocal)
             .ToArray();
         var byHour = departures.ToLookup(cycle => cycle.AtLocal.Hour);
-        var directionalByHour = rows.Departures
-            .Where(report => report.EndedAtLocal >= from && report.EndedAtLocal < to)
-            .ToLookup(report => report.EndedAtLocal.Hour);
         var hours = Enumerable.Range(0, 24).Select(hour => new HourlyTrips(
-            hour, byHour[hour].Count(), byHour[hour].Count(cycle => !cycle.BothCabinsReported),
-            directionalByHour[hour].Count(report => report.BayNumber is 1 or 2),
-            directionalByHour[hour].Count(report => report.BayNumber == 3)))
+            hour, byHour[hour].Count(cycle => cycle.Up.BayNumber == 1),
+            byHour[hour].Count(cycle => cycle.Up.BayNumber == 2)))
             .ToArray();
 
         return new DashboardSnapshot(from, isLive ? NowLocal.Hour : 23, rows.Stations, rows.Events, hours, departures);
