@@ -16,7 +16,9 @@
 3. Set **CablewayTelemetry.Dashboard** as the startup project, run the **http** profile, and open **http://localhost:5274**.
 4. Keep one Ingestor process running per feed. Build the Ingestor before starting the three processes. Then use **dotnet run --no-build --project CablewayTelemetry.Ingestor** in three terminals, once per bay.
 
-The cards show live people and weight for each scale. The comparison chart has **Weight** and **People** modes. Its x-axis uses the trip sequence for the current South African day. A point appears only when the named bay supplied a completed cabin total.
+The cards show load summaries for each bay, including remaining people, last weight, and last admission or adjustment. The displayed load rating is 5,525 kg. The passenger limit comes from the B/T records when available and uses 65 for older records without that limit. The dashboard looks for each configured feed name, then accepts a space-insensitive match when there is exactly one candidate. If a card says **Feed not registered**, check the displayed name against **dbo.ScaleFeed** in the dashboard's database.
+
+Use **Viewing date** to review another South African day and **Trip** to view the latest or a previous movement. **Load activity** displays the latest 18 start/refresh events on that date. An older inferred start is labelled **Load start** until its saved B frame is replayed. The comparison chart has **Weight** and **People** modes. Its x-axis uses the trip sequence for the current South African day. A point appears only when the named bay supplied a completed cabin total.
 
 ## How trips are counted
 

@@ -11,7 +11,7 @@ public sealed class DashboardData(string? connectionString)
 
     public async Task<DashboardRows> ReadAsync(
         string bay1FeedName, string bay2FeedName, string bay3FeedName,
-        DateTime fromLocal, DateTime toLocal,
+        DateTime fromLocal, DateTime toLocal, DateTime dayLocal, bool isLive,
         CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
@@ -23,15 +23,17 @@ public sealed class DashboardData(string? connectionString)
                 Bay2FeedName = bay2FeedName,
                 Bay3FeedName = bay3FeedName,
                 FromLocal = fromLocal,
-                ToLocal = toLocal
+                ToLocal = toLocal,
+                DayLocal = dayLocal,
+                IsLive = isLive
             },
             commandType: CommandType.StoredProcedure,
             commandTimeout: 5,
             cancellationToken: cancellationToken));
 
         var stations = (await result.ReadAsync<DashboardStationRow>()).AsList();
-        var readings = (await result.ReadAsync<DashboardReadingRow>()).AsList();
         var departures = (await result.ReadAsync<DashboardDepartureRow>()).AsList();
-        return new DashboardRows(stations, readings, departures);
+        var events = (await result.ReadAsync<DashboardEventRow>()).AsList();
+        return new DashboardRows(stations, departures, events);
     }
 }

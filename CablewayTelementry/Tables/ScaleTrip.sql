@@ -9,6 +9,8 @@ CREATE TABLE dbo.ScaleTrip
     TotalKg decimal(12,3) NULL,
     TotalPeople int NULL,
     MaxKg decimal(12,3) NOT NULL,
+    MaxPeople int NULL,
+    BeginObserved bit NULL,
     RatedCapacityKg AS CONVERT(decimal(12,3), 5525),
     CapacityUsedPct AS CONVERT(decimal(12,2), (TotalKg * 100.0) / 5525.0),
     IsPartial bit NULL,

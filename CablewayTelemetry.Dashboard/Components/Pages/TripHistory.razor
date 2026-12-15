@@ -1,0 +1,67 @@
+<section class="panel trip-history" aria-labelledby="trip-history-heading">
+    <header class="section-header">
+        <div>
+            <h2 id="trip-history-heading">Last and previous trips</h2>
+            <p>Compare the two cabin totals for a departure.</p>
+        </div>
+        @if (Departures.Count > 0)
+        {
+            <label class="trip-picker">
+                <span>Trip</span>
+                <select @bind="selectedTripId" aria-label="Select trip">
+                    <option value="">Latest trip</option>
+                    @for (int i = Departures.Count - 1; i >= 0; i--)
+                    {
+                        var departure = Departures[i];
+                        <option value="@TripId(departure)">Trip @(i + 1) · @departure.AtLocal.ToString("HH:mm:ss")</option>
+                    }
+                </select>
+            </label>
+        }
+    </header>
+
+    @if (Departures.Count == 0)
+    {
+        <p class="empty-readings">No completed trips for this date.</p>
+    }
+    else
+    {
+        var trip = Departures.LastOrDefault(d => selectedTripId.HasValue &&
+            (d.Up?.TripId == selectedTripId || d.Down?.TripId == selectedTripId));
+        if (trip.Up is null && trip.Down is null)
+            trip = Departures[^1];
+
+        <div class="trip-detail">
+            <p class="trip-time">Departed <strong>@trip.AtLocal.ToString("HH:mm:ss")</strong></p>
+            <div class="trip-cabins">
+                @foreach (var cabin in new[] { (Label: "Lower · Up", Report: trip.Up), (Label: "Top · Down", Report: trip.Down) })
+                {
+                    <div>
+                        <span>@cabin.Label</span>
+                        @if (cabin.Report is { } report)
+                        {
+                            <strong>Bay @report.BayNumber</strong>
+                            <span>@(report.TotalPeople?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") people · @(report.TotalKg?.ToString("N1", CultureInfo.InvariantCulture) ?? "—") kg</span>
+                        }
+                        else
+                        {
+                            <strong>Cabin total unavailable</strong>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CablewayDeparture> Departures { get; set; } = [];
+
+    private long? selectedTripId;
+
+    private long TripId(CablewayDeparture departure) =>
+        selectedTripId is { } selected && departure.Down?.TripId == selected
+            ? selected
+            : departure.Up?.TripId ?? departure.Down!.TripId;
+}

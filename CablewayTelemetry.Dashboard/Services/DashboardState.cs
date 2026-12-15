@@ -6,7 +6,7 @@ public sealed record DashboardSnapshot(
     DateTime DayLocal,
     int CurrentHour,
     IReadOnlyList<DashboardStationRow> Stations,
-    IReadOnlyList<DashboardReadingRow> Readings,
+    IReadOnlyList<DashboardEventRow> Events,
     IReadOnlyList<HourlyTrips> Hours,
     IReadOnlyList<CablewayDeparture> Departures);
 
@@ -34,7 +34,7 @@ public sealed class DashboardState
         (left is not null && right is not null &&
         left.DayLocal == right.DayLocal && left.CurrentHour == right.CurrentHour &&
         left.Stations.SequenceEqual(right.Stations) &&
-        left.Readings.SequenceEqual(right.Readings) &&
+        left.Events.SequenceEqual(right.Events) &&
         left.Hours.SequenceEqual(right.Hours) &&
         left.Departures.SequenceEqual(right.Departures));
 }

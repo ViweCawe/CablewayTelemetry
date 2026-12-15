@@ -34,7 +34,7 @@ BEGIN
         RETURN;
 
     DECLARE @BootId bigint, @SequenceNo bigint, @At datetime2(0);
-    DECLARE @StartedAt datetime2(0), @MaxKg decimal(12,3), @IsPartial bit;
+    DECLARE @StartedAt datetime2(0), @MaxKg decimal(12,3), @MaxPeople int, @IsPartial bit;
     DECLARE @CrossingNumber int, @WeightKg decimal(12,3), @People int, @CarKg decimal(12,3), @CarPeople int;
 
     SELECT
@@ -48,6 +48,7 @@ BEGIN
         @CarKg = TRY_CONVERT(decimal(12,3), MAX(CASE WHEN Position = CASE @FeedType WHEN 'C' THEN 11 WHEN 'M' THEN 8 WHEN 'T' THEN 11 END THEN FieldValue END)),
         @CarPeople = TRY_CONVERT(int, MAX(CASE WHEN Position = CASE @FeedType WHEN 'C' THEN 12 WHEN 'M' THEN 9 WHEN 'T' THEN 10 END THEN FieldValue END)),
         @MaxKg = TRY_CONVERT(decimal(12,3), MAX(CASE WHEN Position = CASE @FeedType WHEN 'B' THEN 6 WHEN 'T' THEN 17 END THEN FieldValue END)),
+        @MaxPeople = TRY_CONVERT(int, MAX(CASE WHEN Position = CASE @FeedType WHEN 'B' THEN 7 WHEN 'T' THEN 18 END THEN FieldValue END)),
         @IsPartial = TRY_CONVERT(bit, MAX(CASE WHEN Position = 19 AND FieldValue IN ('0', '1') THEN FieldValue END))
     FROM @Field;
 
@@ -63,6 +64,8 @@ BEGIN
         OR (@FeedType IN ('B', 'T') AND (@StartedAt IS NULL OR @StartedAt > @At OR @MaxKg IS NULL OR @MaxKg <= 0))
         OR (@FeedType = 'T' AND (@CarKg IS NULL OR @CarPeople IS NULL OR @IsPartial IS NULL))
         RETURN;
+
+    IF @MaxPeople <= 0 SET @MaxPeople = NULL;
 
     BEGIN TRANSACTION;
 
@@ -86,17 +89,22 @@ BEGIN
 
         IF @TripId IS NULL
         BEGIN
-            INSERT dbo.ScaleTrip (FeedId, BootId, StartedAtLocal, MaxKg)
-            VALUES (@FeedId, @BootId, @StartedAt, @MaxKg);
+            INSERT dbo.ScaleTrip (FeedId, BootId, StartedAtLocal, MaxKg, MaxPeople, BeginObserved)
+            VALUES (@FeedId, @BootId, @StartedAt, @MaxKg, @MaxPeople, CASE WHEN @FeedType = 'B' THEN 1 END);
             SET @TripId = CONVERT(bigint, SCOPE_IDENTITY());
             SET @Outcome = 'LoadOpened';
         END;
+
+        IF @FeedType = 'B'
+            UPDATE dbo.ScaleTrip SET BeginObserved = 1, MaxPeople = COALESCE(MaxPeople, @MaxPeople)
+            WHERE TripId = @TripId AND (BeginObserved IS NULL OR MaxPeople IS NULL);
 
         IF @FeedType = 'T'
         BEGIN
             UPDATE dbo.ScaleTrip
             SET EndedAtLocal = @At, EndSequenceNo = @SequenceNo,
-                TotalKg = @CarKg, TotalPeople = @CarPeople, MaxKg = @MaxKg, IsPartial = @IsPartial
+                TotalKg = @CarKg, TotalPeople = @CarPeople, MaxKg = @MaxKg,
+                MaxPeople = COALESCE(@MaxPeople, MaxPeople), IsPartial = @IsPartial
             WHERE TripId = @TripId AND EndSequenceNo IS NULL;
 
             IF @@ROWCOUNT = 1
@@ -115,7 +123,10 @@ BEGIN
                     AND r.SequenceNo < @SequenceNo
                     AND (@PreviousEndSequenceNo IS NULL OR r.SequenceNo > @PreviousEndSequenceNo)
                     AND previous.EndSequenceNo IS NULL;
-            END;
+            END
+            ELSE IF @MaxPeople > 0
+                UPDATE dbo.ScaleTrip SET MaxPeople = @MaxPeople
+                WHERE TripId = @TripId AND EndSequenceNo = @SequenceNo AND MaxPeople IS NULL;
         END;
     END
     ELSE IF NOT EXISTS (

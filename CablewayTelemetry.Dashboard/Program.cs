@@ -16,6 +16,7 @@ builder.Services.AddOptions<DashboardOptions>()
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new DashboardData(builder.Configuration.GetConnectionString("CablewayTelemetry")));
 builder.Services.AddSingleton<DashboardState>();
+builder.Services.AddSingleton<DashboardQuery>();
 builder.Services.AddHostedService<DashboardMonitor>();
 
 var app = builder.Build();

@@ -101,3 +101,26 @@ td:nth-child(n+4), th:nth-child(n+4) { text-align: right; }
 @media (max-width: 460px) {
     .comparison .section-header { flex-wrap: wrap; }
 }
+
+.dashboard-tools { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.day-picker, .trip-picker { display: grid; gap: 4px; font-size: .80rem; color: var(--muted); }
+.day-picker input, .trip-picker select, .today-button { min-height: 35px; border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; background: white; color: #182c31; font: inherit; }
+.today-button { cursor: pointer; font-size: .81rem; }
+.load-summary { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 8px; }
+.load-summary div { display: flex; gap: 8px; justify-content: space-between; font-size: .83rem; padding: 4px 0; }
+.load-summary dt, .feed-warning, .trip-time { color: var(--muted); }
+.load-summary dd { font-weight: 650; }
+.feed-warning { font-size: .8rem; margin-top: 10px; }
+.trip-history { margin-top: 16px; }
+.trip-detail { padding: 0 21px 16px; }
+.trip-time { font-size: .85rem; margin-bottom: 9px; }
+.trip-cabins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.trip-cabins > div { display: grid; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: .84rem; }
+.trip-cabins span { color: var(--muted); }
+.event-label { color: #14685d; font-weight: 650; }
+.event-label.refresh-event { color: #315ea2; }
+@media (max-width: 480px) {
+    .trip-history .section-header { flex-wrap: wrap; }
+    .trip-detail { padding-inline: 15px; }
+    .trip-cabins { grid-template-columns: 1fr; }
+}
