@@ -2,9 +2,9 @@ namespace CablewayTelemetry.Dashboard.Services;
 
 public sealed class DashboardOptions
 {
-    public string Bay1FeedName { get; init; } = "Bay1";
+    public string Bay1FeedName { get; init; } = "Bay 1";
     public string Bay2FeedName { get; init; } = "Bay 2";
-    public string Bay3FeedName { get; init; } = "Bay 3";
+    public string Bay3FeedName { get; init; } = "Bay 3: TS";
     public int PairingWindowSeconds { get; init; } = 30;
 
     public bool HasValidFeedNames()

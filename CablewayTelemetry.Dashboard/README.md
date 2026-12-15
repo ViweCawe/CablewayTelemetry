@@ -7,12 +7,12 @@
 
    ~~~bash
    dotnet user-secrets set --project CablewayTelemetry.Dashboard "ConnectionStrings:CablewayTelemetry" 'Server=(localdb)\MSSQLLocalDB;Database=CablewayTelemetaryDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
-   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay1FeedName" "Bay1"
+   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay1FeedName" "Bay 1"
    dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay2FeedName" "Bay 2"
-   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay3FeedName" "Bay 3"
+   dotnet user-secrets set --project CablewayTelemetry.Dashboard "Dashboard:Bay3FeedName" "Bay 3: TS"
    ~~~
 
-   If the recorded feed is **Bay 1** with a space, use that exact name for **Dashboard:Bay1FeedName**.
+   Set these values again if existing user secrets still use old feed names. Use **Bay 3: TS** when starting the Bay 3 Ingestor.
 3. Set **CablewayTelemetry.Dashboard** as the startup project, run the **http** profile, and open **http://localhost:5274**.
 4. Keep one Ingestor process running per feed. Build the Ingestor before starting the three processes. Then use **dotnet run --no-build --project CablewayTelemetry.Ingestor** in three terminals, once per bay.
 
@@ -27,3 +27,5 @@ Bay 1 and Bay 2 are the two Lower bays going up. Bay 3 is the Top bay going down
 A reported departure with a missing counterpart counts once and is marked as having one cabin report. A late matching total completes that trip. If a cabin reports an empty load, the chart shows its zero. Missing reports leave gaps in the plotted points.
 
 Keep the three indicator clocks aligned. Set **Dashboard:PairingWindowSeconds** and restart the dashboard if the observed time difference between paired totals warrants changing the window.
+
+The hourly chart combines Bay 1 and Bay 2 as **Up** and uses Bay 3 as **Down**. Each directional report is counted at its own indicator time. The **Movements** series counts a matched Up and Down departure once, using the earlier timestamp.

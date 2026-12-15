@@ -11,7 +11,8 @@ public readonly record struct CablewayDeparture(
         bayNumber == 3 ? Down : Up?.BayNumber == bayNumber ? Up : null;
 }
 
-public readonly record struct HourlyTrips(int Hour, int Trips, int AwaitingSecondTotal);
+public readonly record struct HourlyTrips(
+    int Hour, int Trips, int AwaitingSecondTotal, int UpTrips, int DownTrips);
 
 public static class CablewayTrips
 {

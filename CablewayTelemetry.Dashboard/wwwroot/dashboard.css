@@ -41,17 +41,23 @@ progress.over-capacity::-moz-progress-bar { background: #ac3434; }
 .station-footer { min-height: 17px; margin-top: 16px; color: var(--muted); font-size: .79rem; }
 .activity, .readings { margin-top: 16px; }
 .section-header { padding: 18px 21px 10px; }
-.day-total { display: flex; gap: 6px; flex-direction: column; align-items: flex-end; text-align: right; white-space: nowrap; }
-.day-total strong { color: var(--teal); font-size: 1.65rem; line-height: 1; }
-.day-total span, .pairing-note { font-size: .8rem; color: var(--muted); }
+.pairing-note { font-size: .8rem; color: var(--muted); }
+.direction-up { --direction-ink: #315ea2; }
+.direction-down { --direction-ink: #14685d; }
+.direction-movements { --direction-ink: #5a6871; }
+.direction-totals { display: flex; gap: 7px; }
+.direction-totals > div { min-width: 55px; text-align: right; padding: 4px 8px; border-left: 1px solid var(--border); }
+.direction-totals dt { color: var(--muted); font-size: .75rem; }
+.direction-totals dd { color: var(--direction-ink); font-size: 1.25rem; font-weight: 700; }
+.direction-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 21px; margin-block: 6px; list-style: none; font-size: .8rem; color: var(--muted); }
+.direction-legend li::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; background: var(--direction-ink); }
 .pairing-note { margin-inline: 21px; }
 .chart-scroll { overflow-x: auto; padding-inline: 21px; }
 .hour-chart { display: flex; list-style: none; padding: 0; margin: 8px 0 15px; gap: 4px; min-width: max-content; }
-.hour-column { min-width: 35px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
-.bar-area { height: 93px; display: flex; justify-content: center; align-items: end; border-bottom: 1px solid var(--border); padding-top: 16px; }
-.hour-bar { width: min(64%, 34px); min-height: 2px; height: var(--height); position: relative; background: #9fc7bb; border-radius: 4px 4px 0 0; }
+.hour-column { min-width: 44px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
+.bar-area { height: 93px; display: flex; gap: 2px; justify-content: center; align-items: end; border-bottom: 1px solid var(--border); padding-top: 16px; }
+.hour-bar { width: min(28%, 22px); min-height: 2px; height: var(--height); position: relative; background: var(--direction-ink); border-radius: 4px 4px 0 0; }
 .hour-bar span { color: #253f3b; display: block; width: 100%; position: absolute; inset-block-end: calc(100% + 2px); }
-.current-hour .hour-bar { background: var(--teal); }
 .hour-column time { display: block; margin-top: 4px; white-space: nowrap; }
 .current-hour time { font-weight: 750; color: var(--teal); }
 .table-scroll { overflow-x: auto; }
@@ -124,3 +130,5 @@ td:nth-child(n+4), th:nth-child(n+4) { text-align: right; }
     .trip-detail { padding-inline: 15px; }
     .trip-cabins { grid-template-columns: 1fr; }
 }
+
+@media (max-width: 530px) { .activity .section-header { flex-wrap: wrap; } }
