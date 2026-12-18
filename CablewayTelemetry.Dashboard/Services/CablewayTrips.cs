@@ -2,7 +2,7 @@ using CablewayTelemetry.DataLibrary.Models;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
-public readonly record struct CablewayDeparture(DashboardDepartureRow Up, DashboardDepartureRow? Down)
+public readonly record struct CablewayDeparture(DashboardDepartureRow Up, DashboardDepartureRow? Down, bool DownLoadAmbiguous = false)
 {
     public DateTime AtLocal => Up.EndedAtLocal;
     public bool BothCabinsReported => Down is not null;
@@ -71,6 +71,28 @@ public static class CablewayTrips
 
         for (; lowerIndex < lower.Count; lowerIndex++)
             yield return new CablewayDeparture(lower[lowerIndex], null);
+    }
+
+    public static IEnumerable<CablewayDeparture> ResolveLoads(
+        IReadOnlyList<DashboardDepartureRow> top,
+        IReadOnlyList<DashboardDepartureRow> lower,
+        TimeSpan window)
+    {
+        var departures = Pair(top, lower, window).ToArray();
+        var matchedTopIds = departures.Where(departure => departure.Down is not null)
+            .Select(departure => departure.Down!.TripId)
+            .ToHashSet();
+        var unmatchedTop = top.Where(report => !matchedTopIds.Contains(report.TripId)).ToArray();
+
+        // A second plausible refresh leaves the Down load uncertain. The movement still counts.
+        foreach (var departure in departures)
+        {
+            if (departure.Down is not null &&
+                unmatchedTop.Any(report => Offset(report, departure.Up) <= window.Ticks))
+                yield return departure with { Down = null, DownLoadAmbiguous = true };
+            else
+                yield return departure;
+        }
     }
 
     private static long Offset(DashboardDepartureRow first, DashboardDepartureRow second) =>

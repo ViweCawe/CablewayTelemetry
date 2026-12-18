@@ -23,7 +23,7 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
 
         var top = ForDirection(rows.Departures, goingDown: true);
         var lower = ForDirection(rows.Departures, goingDown: false);
-        var departures = CablewayTrips.Pair(top, lower, window)
+        var departures = CablewayTrips.ResolveLoads(top, lower, window)
             .Where(cycle => cycle.AtLocal >= from && cycle.AtLocal < to)
             .OrderBy(cycle => cycle.AtLocal)
             .ToArray();

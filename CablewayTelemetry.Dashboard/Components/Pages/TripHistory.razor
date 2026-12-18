@@ -51,7 +51,7 @@
                         }
                         else
                         {
-                            <strong>Cabin total unavailable</strong>
+                            <strong>@(tripDetail.DownLoadAmbiguous ? "Multiple Bay 3 refreshes · total unavailable" : "Cabin total unavailable")</strong>
                         }
                     </div>
                 }
