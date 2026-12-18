@@ -3,7 +3,7 @@ using CablewayTelemetry.DataLibrary.Models;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
-public sealed record ControlRoomSummary(ControlRoomImportStatus Status, IReadOnlyList<ObservedTripsHour> Hours);
+public sealed record ControlRoomSummary(ControlRoomImportStatus Status, IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);
 
 public sealed record DashboardSnapshot(
     DateTime DayLocal,
@@ -43,5 +43,6 @@ public sealed class DashboardState
         left.Departures.SequenceEqual(right.Departures) && SameControlRoom(left.ControlRoom, right.ControlRoom));
     private static bool SameControlRoom(ControlRoomSummary? left, ControlRoomSummary? right) =>
         ReferenceEquals(left, right) ||
-        (left is not null && right is not null && left.Status == right.Status && left.Hours.SequenceEqual(right.Hours));
+        (left is not null && right is not null && left.Status == right.Status &&
+            left.LatestDock == right.LatestDock && left.Hours.SequenceEqual(right.Hours));
 }

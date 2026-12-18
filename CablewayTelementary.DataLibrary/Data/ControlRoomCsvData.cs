@@ -7,6 +7,9 @@ namespace CablewayTelemetry.DataLibrary.Data;
 
 public sealed record CabinPositionObservation(DateTime ObservedAtLocal, decimal CabinOneMetres, decimal CabinTwoMetres);
 public sealed record ObservedTripsHour(int Hour, int Trips);
+public sealed record ConfirmedCabinDock(
+    DateTime ObservedAtLocal, string TopCabinName, string LowerCabinName, DateTime LatestObservationAtLocal);
+public sealed record ControlRoomObservations(IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);
 
 public sealed class ControlRoomCsvData(string? connectionString)
 {
@@ -19,15 +22,17 @@ public sealed class ControlRoomCsvData(string? connectionString)
             commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
     }
 
-    public async Task<IReadOnlyList<ObservedTripsHour>> ReadHoursAsync(
+    public async Task<ControlRoomObservations> ReadAsync(
         DateTime fromLocal, DateTime toLocal, decimal topFirstBandMin, decimal lowerMax,
         CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
-        var rows = await connection.QueryAsync<ObservedTripsHour>(new CommandDefinition(
+        using var result = await connection.QueryMultipleAsync(new CommandDefinition(
             "dbo.spControlRoom_GetObservedTrips",
             new { FromLocal = fromLocal, ToLocal = toLocal, TopFirstBandMin = topFirstBandMin, LowerMax = lowerMax },
             commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
-        return rows.AsList();
+        var hours = (await result.ReadAsync<ObservedTripsHour>()).AsList();
+        var latestDock = await result.ReadSingleOrDefaultAsync<ConfirmedCabinDock>();
+        return new ControlRoomObservations(hours, latestDock);
     }
 }

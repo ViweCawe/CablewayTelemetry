@@ -38,9 +38,9 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
         if (controlRoomMonitor.Enabled)
         {
             var dockOptions = csvOptions.Value;
-            var observed = await controlRoomData.ReadHoursAsync(from, to,
+            var observed = await controlRoomData.ReadAsync(from, to,
                 dockOptions.TopDockFirstBandMinMetres, dockOptions.LowerDockMaxMetres, cancellationToken);
-            controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed);
+            controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed.Hours, observed.LatestDock);
         }
 
         return new DashboardSnapshot(from, isLive ? NowLocal.Hour : 23, rows.Stations, rows.Events, hours, departures, controlRoom);

@@ -82,8 +82,14 @@
     <Build Include="StroredProcedures\spScaleDashboard_GetTripReadings.sql" />
     <Build Include="Indexes\IX_ScaleReading_Trip.sql" />
     <Build Include="Tables\CabinPositionObservation.sql" />
+    <Build Include="Tables\Cabin.sql" />
+    <Build Include="Functions\fnControlRoom_ConfirmedDocks.sql" />
+    <Build Include="Views\vwCabinPosition.sql" />
     <Build Include="StroredProcedures\spControlRoom_ImportPositions.sql" />
     <Build Include="StroredProcedures\spControlRoom_GetObservedTrips.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <PostDeploy Include="Scripts\SeedCabins.sql" />
   </ItemGroup>
 </Project>
