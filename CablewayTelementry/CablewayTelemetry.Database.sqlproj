@@ -81,6 +81,9 @@
     <Build Include="StroredProcedures\spScaleDashboard_Get.sql" />
     <Build Include="StroredProcedures\spScaleDashboard_GetTripReadings.sql" />
     <Build Include="Indexes\IX_ScaleReading_Trip.sql" />
+    <Build Include="Tables\CabinPositionObservation.sql" />
+    <Build Include="StroredProcedures\spControlRoom_ImportPositions.sql" />
+    <Build Include="StroredProcedures\spControlRoom_GetObservedTrips.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
   </ItemGroup>
 </Project>

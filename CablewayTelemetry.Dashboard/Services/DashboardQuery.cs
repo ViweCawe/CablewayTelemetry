@@ -4,7 +4,8 @@ using Microsoft.Extensions.Options;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
-public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardOptions> settings, TimeProvider clock)
+public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardOptions> settings, TimeProvider clock,
+    ControlRoomCsvData controlRoomData, ControlRoomMonitor controlRoomMonitor, IOptions<ControlRoomCsvOptions> csvOptions)
 {
     public DateTime NowLocal => clock.GetUtcNow().ToOffset(TimeSpan.FromHours(2)).DateTime;
     public DateOnly Today => DateOnly.FromDateTime(NowLocal);
@@ -33,7 +34,16 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
             byHour[hour].Count(cycle => cycle.Up.BayNumber == 2)))
             .ToArray();
 
-        return new DashboardSnapshot(from, isLive ? NowLocal.Hour : 23, rows.Stations, rows.Events, hours, departures);
+        ControlRoomSummary? controlRoom = null;
+        if (controlRoomMonitor.Enabled)
+        {
+            var dockOptions = csvOptions.Value;
+            var observed = await controlRoomData.ReadHoursAsync(from, to,
+                dockOptions.TopDockFirstBandMinMetres, dockOptions.LowerDockMaxMetres, cancellationToken);
+            controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed);
+        }
+
+        return new DashboardSnapshot(from, isLive ? NowLocal.Hour : 23, rows.Stations, rows.Events, hours, departures, controlRoom);
     }
 
     private static DashboardDepartureRow[] ForDirection(

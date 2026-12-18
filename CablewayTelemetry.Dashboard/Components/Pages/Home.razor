@@ -97,6 +97,11 @@
 
         var dailyTotals = LoadTotals.FromReports(snapshot.Departures.SelectMany(trip => new[] { trip.Up, trip.Down }));
         var incomplete = snapshot.Departures.Count(trip => !trip.BothCabinsReported);
+        @if (snapshot.ControlRoom is { } controlRoom)
+        {
+            <ObservedTrips Summary="controlRoom" />
+        }
+
         <section class="panel board-summary" aria-labelledby="board-heading">
             <header class="section-header">
                 <div>
@@ -112,7 +117,7 @@
                 <div><dt>Bay 2 up</dt><dd>@snapshot.Hours.Sum(hour => hour.Bay2Trips)</dd></div>
                 <div class="board-highlight"><dt>Total up</dt><dd>@snapshot.Departures.Count</dd></div>
                 <div class="board-highlight"><dt>Bay 3 down</dt><dd>@snapshot.Departures.Count</dd></div>
-                <div class="board-highlight"><dt>Cableway movements</dt><dd>@snapshot.Departures.Count</dd></div>
+                <div class="board-highlight"><dt>@(snapshot.ControlRoom is null ? "Cableway movements" : "Scale-reported movements")</dt><dd>@snapshot.Departures.Count</dd></div>
                 <div><dt>Reported passengers</dt><dd>@dailyTotals.People.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                 <div><dt>Reported total weight</dt><dd>@FormatWeight(dailyTotals.WeightKg) <small>kg</small></dd></div>
                 <div><dt>Average weight</dt><dd>@FormatWeight(dailyTotals.AverageKgPerPerson) <small>kg/person</small></dd></div>
@@ -129,7 +134,7 @@
         <section class="panel activity" aria-labelledby="activity-heading">
             <header class="section-header">
                 <div>
-                    <h2 id="activity-heading">Cableway movements per hour</h2>
+                    <h2 id="activity-heading">@(snapshot.ControlRoom is null ? "Cableway movements per hour" : "Scale-reported movements per hour")</h2>
                     <p>Each movement has one cabin up and one cabin down.</p>
                 </div>
             </header>

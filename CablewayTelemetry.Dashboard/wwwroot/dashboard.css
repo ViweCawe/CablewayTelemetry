@@ -143,3 +143,7 @@ td:nth-child(n+4), th:nth-child(n+4) { text-align: right; }
     .board-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .trip-report-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.observed-trip-total { text-align: right; white-space: nowrap; }
+.observed-trip-total dt { font-size: .8rem; color: var(--muted); }
+.observed-trip-total dd { font-size: 1.4rem; font-weight: 700; color: var(--teal); }

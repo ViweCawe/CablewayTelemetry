@@ -31,3 +31,17 @@ The daily and trip weight and passenger totals add the reported cabin totals. **
 The movement count uses completed Lower records as its dispatch signal. Keep indicator clocks aligned for matching. Set **Dashboard:PairingWindowSeconds** and restart if the difference between paired indicator timestamps warrants changing the window.
 
 In **Cabin totals by departure**, use **Hourly totals** to aggregate reported loads within the selected day. Choose a **Departure hour (SAST)** to restrict either view, and switch between **People** and **Weight (kg)**. Hourly figures use the Lower load-completion timestamp, and an asterisk marks an hourly subtotal with unavailable Down figures. Multiple plausible Bay 3 refreshes near a Lower completion leave the Down load unconfirmed. They do not add movements.
+
+## Observe movements from the control-room CSV
+
+Publish the database project and set the location of the CSV on the dashboard machine.
+
+~~~powershell
+dotnet user-secrets set --project CablewayTelemetry.Dashboard "ControlRoomCsv:Path" '\\control-room\exports\positions.csv'
+~~~
+
+The dashboard reads the file at startup and every three minutes. It accepts append-only and overlapping replacement exports. SQL stores unique combinations of timestamp and cabin positions across restarts. The section **Observed trips per hour** uses the selected date and the first recorded opposite dock. The scale-based charts continue to display their own totals.
+
+The importer reads **fault_start** as a South African local timestamp. Set **ControlRoomCsv:TimestampColumn** to **fault_end** if the control room confirms that is when positions were recorded. The required position columns are **cabin1_pos_m** and **cabin2_pos_m**.
+
+By default a dock requires one cabin in the 1199.xx m or 1201.xx m Top band, plus the other cabin between 0 and 5 m at Lower. If 1198.47 m is confirmed as a valid Top dock, set **ControlRoomCsv:TopDockFirstBandMinMetres** to **1198.47**. Changing this setting also recalculates past observations. Set **ControlRoomCsv:LowerDockMaxMetres** if the Lower docking zone differs. Intermediate and repeated same-side readings do not change the last confirmed dock. Opposite readings at the same timestamp are skipped because their order is unknown.
