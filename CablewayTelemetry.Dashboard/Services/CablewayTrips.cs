@@ -8,13 +8,6 @@ public readonly record struct CablewayDeparture(DashboardDepartureRow Up, Dashbo
     public bool BothCabinsReported => Down is not null;
 }
 
-public readonly record struct HourlyTrips(int Hour, int Bay1Trips, int Bay2Trips)
-{
-    public int UpTrips => Bay1Trips + Bay2Trips;
-    public int DownTrips => UpTrips;
-    public int Trips => UpTrips;
-}
-
 public static class CablewayTrips
 {
     public static IEnumerable<CablewayDeparture> Pair(

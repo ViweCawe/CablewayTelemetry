@@ -7,10 +7,8 @@ public sealed record ControlRoomSummary(ControlRoomImportStatus Status, IReadOnl
 
 public sealed record DashboardSnapshot(
     DateTime DayLocal,
-    int CurrentHour,
     IReadOnlyList<DashboardStationRow> Stations,
     IReadOnlyList<DashboardEventRow> Events,
-    IReadOnlyList<HourlyTrips> Hours,
     IReadOnlyList<CablewayDeparture> Departures,
     ControlRoomSummary? ControlRoom);
 
@@ -36,10 +34,9 @@ public sealed class DashboardState
     private static bool SameData(DashboardSnapshot? left, DashboardSnapshot? right) =>
         ReferenceEquals(left, right) ||
         (left is not null && right is not null &&
-        left.DayLocal == right.DayLocal && left.CurrentHour == right.CurrentHour &&
+        left.DayLocal == right.DayLocal &&
         left.Stations.SequenceEqual(right.Stations) &&
         left.Events.SequenceEqual(right.Events) &&
-        left.Hours.SequenceEqual(right.Hours) &&
         left.Departures.SequenceEqual(right.Departures) && SameControlRoom(left.ControlRoom, right.ControlRoom));
     private static bool SameControlRoom(ControlRoomSummary? left, ControlRoomSummary? right) =>
         ReferenceEquals(left, right) ||

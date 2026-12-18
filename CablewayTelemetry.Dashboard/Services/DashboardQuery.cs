@@ -28,12 +28,6 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
             .Where(cycle => cycle.AtLocal >= from && cycle.AtLocal < to)
             .OrderBy(cycle => cycle.AtLocal)
             .ToArray();
-        var byHour = departures.ToLookup(cycle => cycle.AtLocal.Hour);
-        var hours = Enumerable.Range(0, 24).Select(hour => new HourlyTrips(
-            hour, byHour[hour].Count(cycle => cycle.Up.BayNumber == 1),
-            byHour[hour].Count(cycle => cycle.Up.BayNumber == 2)))
-            .ToArray();
-
         ControlRoomSummary? controlRoom = null;
         if (controlRoomMonitor.Enabled)
         {
@@ -44,7 +38,7 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
             controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed.Hours, observed.LatestDock);
         }
 
-        return new DashboardSnapshot(from, isLive ? NowLocal.Hour : 23, rows.Stations, rows.Events, hours, departures, controlRoom);
+        return new DashboardSnapshot(from, rows.Stations, rows.Events, departures, controlRoom);
     }
 
     private static DashboardDepartureRow[] ForDirection(

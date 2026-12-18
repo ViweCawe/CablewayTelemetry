@@ -97,6 +97,8 @@
 
         var dailyTotals = LoadTotals.FromReports(snapshot.Departures.SelectMany(trip => new[] { trip.Up, trip.Down }));
         var incomplete = snapshot.Departures.Count(trip => !trip.BothCabinsReported);
+        int? observedTripCount = snapshot.ControlRoom?.LatestDock is null
+            ? null : snapshot.ControlRoom.Hours.Sum(hour => hour.Trips);
         @if (snapshot.ControlRoom is { } controlRoom)
         {
             <ObservedTrips Summary="controlRoom" />
@@ -108,16 +110,14 @@
                     <h2 id="board-heading">Daily board summary</h2>
                     @if (incomplete > 0)
                     {
-                        <p>@incomplete of @snapshot.Departures.Count movements without a confirmed Bay 3 load total.</p>
+                        <p>@incomplete of @snapshot.Departures.Count Lower scale reports without a confirmed Bay 3 load total.</p>
                     }
                 </div>
             </header>
             <dl class="board-metrics">
-                <div><dt>Bay 1 up</dt><dd>@snapshot.Hours.Sum(hour => hour.Bay1Trips)</dd></div>
-                <div><dt>Bay 2 up</dt><dd>@snapshot.Hours.Sum(hour => hour.Bay2Trips)</dd></div>
-                <div class="board-highlight"><dt>Total up</dt><dd>@snapshot.Departures.Count</dd></div>
-                <div class="board-highlight"><dt>Bay 3 down</dt><dd>@snapshot.Departures.Count</dd></div>
-                <div class="board-highlight"><dt>@(snapshot.ControlRoom is null ? "Cableway movements" : "Scale-reported movements")</dt><dd>@snapshot.Departures.Count</dd></div>
+                <div class="board-highlight"><dt>Observed cableway trips</dt><dd>@FormatPeople(observedTripCount)</dd></div>
+                <div><dt>Bay 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
+                <div><dt>Bay 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
                 <div><dt>Reported passengers</dt><dd>@dailyTotals.People.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                 <div><dt>Reported total weight</dt><dd>@FormatWeight(dailyTotals.WeightKg) <small>kg</small></dd></div>
                 <div><dt>Average weight</dt><dd>@FormatWeight(dailyTotals.AverageKgPerPerson) <small>kg/person</small></dd></div>
@@ -125,34 +125,6 @@
         </section>
 
         <TripHistory Departures="snapshot.Departures" @key="snapshot.DayLocal" />
-
-        var hourCount = Math.Max(snapshot.CurrentHour,
-            snapshot.Hours.Where(hour => hour.Trips > 0).Select(hour => hour.Hour).DefaultIfEmpty(0).Max()) + 1;
-        var hours = snapshot.Hours.Take(hourCount).ToArray();
-        var max = Math.Max(1, hours.Max(hour => hour.Trips));
-
-        <section class="panel activity" aria-labelledby="activity-heading">
-            <header class="section-header">
-                <div>
-                    <h2 id="activity-heading">@(snapshot.ControlRoom is null ? "Cableway movements per hour" : "Scale-reported movements per hour")</h2>
-                    <p>Each movement has one cabin up and one cabin down.</p>
-                </div>
-            </header>
-            <div class="chart-scroll">
-                <ol class="hour-chart" aria-label="Trips per hour for the selected date">
-                    @foreach (var hour in hours)
-                    {
-                        <li class="hour-column @(selectedDay is null && hour.Hour == snapshot.CurrentHour ? "current-hour" : "")"
-                            aria-label="@($"{hour.Hour:00}:00, {hour.UpTrips} up, {hour.DownTrips} down, {hour.Trips} movements")">
-                            <div class="bar-area">
-                                <div class="hour-bar direction-movements" style="@BarHeight(hour.Trips, max)"><span>@hour.Trips</span></div>
-                            </div>
-                            <time>@($"{hour.Hour:00}:00")</time>
-                        </li>
-                    }
-                </ol>
-            </div>
-        </section>
 
         <TripComparison Departures="snapshot.Departures" />
 
@@ -278,9 +250,6 @@
 
     private static string FormatWhole(decimal number) =>
         number.ToString("N0", CultureInfo.InvariantCulture);
-
-    private static string BarHeight(int count, int max) =>
-        $"--height:{CssNumber(100m * count / max)}%";
 
     private static string CssNumber(decimal number) =>
         number.ToString("0.##", CultureInfo.InvariantCulture);

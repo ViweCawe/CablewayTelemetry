@@ -22,7 +22,12 @@ public sealed class ControlRoomMonitor(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!Enabled)
+        {
+            logger.LogInformation("Control-room export import is disabled. Set ControlRoomCsv:Path to enable it.");
             return;
+        }
+
+        logger.LogInformation("Control-room export scan started from {StartDate:yyyy-MM-dd}.", options.Value.StartDate);
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(3), clock);
         do
@@ -44,7 +49,10 @@ public sealed class ControlRoomMonitor(
                 .ThenBy(path => path, StringComparer.Ordinal)
                 .ToArray();
 
-            bool readFailed = false;
+            bool readFailed = files.Length == 0;
+            if (readFailed && !Status.ReadFailed)
+                logger.LogWarning("No dated control-room exports matched in {Folder} from {StartDate:yyyy-MM-dd}.",
+                    directory, settings.StartDate);
             foreach (var path in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -85,9 +93,23 @@ public sealed class ControlRoomMonitor(
             return;
 
         var start = settings.StartDate.ToDateTime(TimeOnly.MinValue);
-        var positions = ControlRoomCsv.ReadPositions(csv, settings)
-            .Where(position => position.ObservedAtLocal >= start);
-        await repository.ImportAsync(positions, cancellationToken);
+        var parsed = ControlRoomCsv.ReadPositions(csv, settings);
+        string name = Path.GetFileName(path);
+        if (parsed.SkippedRows > 0)
+            logger.LogWarning(
+                "Control-room export {FileName} skipped {SkippedRows} rows with invalid positions or timestamps. First skipped line: {Line}.",
+                name, parsed.SkippedRows, parsed.FirstSkippedLine);
+
+        var positions = parsed.Positions.Where(position => position.ObservedAtLocal >= start).ToArray();
+        if (positions.Length == 0)
+            logger.LogWarning("Control-room export {FileName} contains no usable position readings from {StartDate:yyyy-MM-dd}.",
+                name, settings.StartDate);
+        else
+        {
+            await repository.ImportAsync(positions, cancellationToken);
+            logger.LogInformation("Control-room export {FileName} submitted {Count} unique position readings to SQL.",
+                name, positions.Length);
+        }
         importedHashes[path] = hash;
     }
 
