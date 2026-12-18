@@ -11,11 +11,11 @@
 
     @if (Summary.Status.ReadFailed)
     {
-        <p class="empty-readings" role="status">The CSV could not be read. Showing saved observations. Retrying at the next check.</p>
+        <p class="empty-readings" role="status">Some control-room exports could not be read. Showing saved observations. Retrying at the next check.</p>
     }
     @if (Summary.Status.LastCheckedUtc is { } checkedAt)
     {
-        <p class="pairing-note">CSV last checked @checkedAt.ToOffset(TimeSpan.FromHours(2)).ToString("HH:mm:ss") SAST</p>
+        <p class="pairing-note">Export folder last checked @checkedAt.ToOffset(TimeSpan.FromHours(2)).ToString("HH:mm:ss") SAST</p>
     }
     @if (Summary.LatestDock is { } dock)
     {

@@ -39,7 +39,8 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
         {
             var dockOptions = csvOptions.Value;
             var observed = await controlRoomData.ReadAsync(from, to,
-                dockOptions.TopDockFirstBandMinMetres, dockOptions.LowerDockMaxMetres, cancellationToken);
+                dockOptions.TopDockFirstBandMinMetres, dockOptions.LowerDockMaxMetres,
+                dockOptions.StartDate.ToDateTime(TimeOnly.MinValue), cancellationToken);
             controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed.Hours, observed.LatestDock);
         }
 

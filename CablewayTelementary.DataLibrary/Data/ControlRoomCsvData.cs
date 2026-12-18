@@ -24,12 +24,19 @@ public sealed class ControlRoomCsvData(string? connectionString)
 
     public async Task<ControlRoomObservations> ReadAsync(
         DateTime fromLocal, DateTime toLocal, decimal topFirstBandMin, decimal lowerMax,
-        CancellationToken cancellationToken)
+        DateTime collectionStartLocal, CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
         using var result = await connection.QueryMultipleAsync(new CommandDefinition(
             "dbo.spControlRoom_GetObservedTrips",
-            new { FromLocal = fromLocal, ToLocal = toLocal, TopFirstBandMin = topFirstBandMin, LowerMax = lowerMax },
+            new
+            {
+                FromLocal = fromLocal,
+                ToLocal = toLocal,
+                TopFirstBandMin = topFirstBandMin,
+                LowerMax = lowerMax,
+                CollectionStartLocal = collectionStartLocal
+            },
             commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
         var hours = (await result.ReadAsync<ObservedTripsHour>()).AsList();
         var latestDock = await result.ReadSingleOrDefaultAsync<ConfirmedCabinDock>();

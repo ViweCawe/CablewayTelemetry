@@ -34,13 +34,13 @@ In **Cabin totals by departure**, use **Hourly totals** to aggregate reported lo
 
 ## Observe movements from the control-room CSV
 
-Publish the database project and set the location of the CSV on the dashboard machine.
+Publish the database project and set the control-room export folder on the dashboard machine.
 
 ~~~powershell
-dotnet user-secrets set --project CablewayTelemetry.Dashboard "ControlRoomCsv:Path" '\\control-room\exports\positions.csv'
+dotnet user-secrets set --project CablewayTelemetry.Dashboard "ControlRoomCsv:Path" '\\control-room\exports'
 ~~~
 
-The dashboard reads the file at startup and every three minutes. It accepts append-only and overlapping replacement exports. SQL stores unique combinations of timestamp and cabin positions across restarts. The section **Observed trips per hour** uses the selected date and the first recorded opposite dock. The scale-based charts continue to display their own totals.
+The dashboard scans the folder at startup and every three minutes. It reads only files named **errprot_YYYY-MM-DD** or **errprot_YYYY-MM-DD.csv**, starting on **15 December 2026**. New daily files are picked up automatically. Rows dated before the start date are skipped even if they appear inside a later export. Set **ControlRoomCsv:StartDate** to change this cutoff. The importer supports overlapping and replacement exports. SQL stores unique combinations of timestamp and cabin positions across restarts. The section **Observed trips per hour** uses the selected date and the first recorded opposite dock. The scale-based charts continue to display their own totals.
 
 The importer reads **fault_start** as a South African local timestamp. Set **ControlRoomCsv:TimestampColumn** to **fault_end** if the control room confirms that is when positions were recorded. The required position columns are **cabin1_pos_m** and **cabin2_pos_m**.
 
