@@ -41,24 +41,8 @@
     }
     else
     {
-        int max = Summary.Hours.Max(hour => hour.Trips);
-        var byHour = Summary.Hours.ToDictionary(hour => hour.Hour, hour => hour.Trips);
-        int first = Summary.Hours[0].Hour;
-        int last = Summary.Hours[^1].Hour;
-        <div class="chart-scroll">
-            <ol class="hour-chart" aria-label="Observed trips per hour">
-                @for (int hour = first; hour <= last; hour++)
-                {
-                    int trips = byHour.GetValueOrDefault(hour);
-                    <li class="hour-column" aria-label="@($"{hour:00}:00, {trips} observed trips")">
-                        <div class="bar-area">
-                            <div class="hour-bar direction-movements" style="@BarHeight(trips, max)"><span>@trips</span></div>
-                        </div>
-                        <time>@($"{hour:00}:00")</time>
-                    </li>
-                }
-            </ol>
-        </div>
+        <HourlyCountChart Hours="Summary.Hours.Select(hour => (hour.Hour, hour.Trips)).ToArray()"
+                          ChartLabel="Observed trips per hour" CountLabel="observed trips" />
     }
 </section>
 
@@ -66,6 +50,4 @@
     [Parameter, EditorRequired]
     public ControlRoomSummary Summary { get; set; } = default!;
 
-    private static string BarHeight(int count, int max) =>
-        $"--height:{(100m * count / max).ToString("0.##", CultureInfo.InvariantCulture)}%";
 }

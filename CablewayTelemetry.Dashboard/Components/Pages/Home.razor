@@ -124,6 +124,26 @@
             </dl>
         </section>
 
+        <section class="panel activity" aria-labelledby="scale-movements-heading">
+            <header class="section-header">
+                <div>
+                    <h2 id="scale-movements-heading">Scale-reported movements per hour</h2>
+                    <p>Completed Lower scale loads by the hour the operator refreshed (SAST)</p>
+                </div>
+            </header>
+            @if (snapshot.Departures.Count == 0)
+            {
+                <p class="empty-readings">No completed Lower scale loads for this date.</p>
+            }
+            else
+            {
+                var scaleHours = snapshot.Departures.GroupBy(trip => trip.AtLocal.Hour)
+                    .Select(hour => (hour.Key, hour.Count())).ToArray();
+                <HourlyCountChart Hours="scaleHours" ChartLabel="Scale-reported movements per hour"
+                                  CountLabel="scale-reported movements" />
+            }
+        </section>
+
         <TripHistory Departures="snapshot.Departures" @key="snapshot.DayLocal" />
 
         <TripComparison Departures="snapshot.Departures" />
