@@ -164,7 +164,7 @@
 
         <TripHistory Departures="snapshot.Departures" @key="snapshot.DayLocal" />
 
-        <TripComparison Departures="snapshot.Departures" />
+        <TripComparison Departures="snapshot.Departures" ScaleRefreshes="snapshot.ScaleRefreshes" />
 
         var loadEvents = snapshot.Events.Where(entry => selectedActivityBay == 0 || entry.BayNumber == selectedActivityBay).ToArray();
 
