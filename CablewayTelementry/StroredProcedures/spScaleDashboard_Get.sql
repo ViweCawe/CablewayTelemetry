@@ -91,8 +91,7 @@ BEGIN
     WHERE trip.EndedAtLocal >= @FromLocal AND trip.EndedAtLocal < @ToLocal
     ORDER BY trip.EndedAtLocal, trip.TripId;
 
-    SELECT TOP (18) TripId, BayNumber, AtLocal, EventType, TotalKg, TotalPeople
-    FROM (
+    WITH LoadEvents AS (
         SELECT t.TripId, bay.BayNumber, t.StartedAtLocal AS AtLocal,
             CONVERT(varchar(1), CASE WHEN t.BeginObserved = 1 THEN 'B' ELSE 'S' END) AS EventType,
             CONVERT(decimal(12,3), NULL) AS TotalKg, CONVERT(int, NULL) AS TotalPeople
@@ -104,6 +103,15 @@ BEGIN
         FROM @Bays AS bay
         JOIN dbo.ScaleTrip AS t ON t.FeedId = bay.FeedId
         WHERE t.EndedAtLocal >= @Start AND t.EndedAtLocal < @End
-    ) AS events
+    ),
+    RankedEvents AS (
+        SELECT TripId, BayNumber, AtLocal, EventType, TotalKg, TotalPeople,
+            ROW_NUMBER() OVER (PARTITION BY BayNumber
+                ORDER BY AtLocal DESC, CASE WHEN EventType = 'T' THEN 1 ELSE 0 END, TripId DESC) AS EventRank
+        FROM LoadEvents
+    )
+    SELECT TripId, BayNumber, AtLocal, EventType, TotalKg, TotalPeople
+    FROM RankedEvents
+    WHERE EventRank <= 18
     ORDER BY AtLocal DESC, CASE WHEN EventType = 'T' THEN 1 ELSE 0 END, TripId DESC;
 END;

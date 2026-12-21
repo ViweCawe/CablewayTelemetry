@@ -148,14 +148,26 @@
 
         <TripComparison Departures="snapshot.Departures" />
 
+        var loadEvents = snapshot.Events.Where(entry => selectedActivityBay == 0 || entry.BayNumber == selectedActivityBay).ToArray();
+
         <section class="panel readings" aria-labelledby="events-heading">
             <header class="section-header"><div>
                 <h2 id="events-heading">Load activity</h2>
-                <p>Refresh totals and the start of each new load</p>
-            </div></header>
-            @if (snapshot.Events.Count == 0)
+                <p>Latest 18 load events per bay</p>
+            </div>
+                <label class="trip-picker">
+                    <span>Bay</span>
+                    <select aria-label="Filter load activity by bay" @bind="selectedActivityBay">
+                        <option value="0">All bays</option>
+                        <option value="1">Bay 1</option>
+                        <option value="2">Bay 2</option>
+                        <option value="3">Bay 3</option>
+                    </select>
+                </label>
+            </header>
+            @if (loadEvents.Length == 0)
             {
-                <p class="empty-readings">No load activity for this date.</p>
+                <p class="empty-readings">@(selectedActivityBay == 0 ? "No load activity for this date." : $"No load activity for Bay {selectedActivityBay} on this date.")</p>
             }
             else
             {
@@ -166,7 +178,7 @@
                             <th scope="col">People</th><th scope="col">Weight (kg)</th>
                         </tr></thead>
                         <tbody>
-                            @foreach (var entry in snapshot.Events)
+                            @foreach (var entry in loadEvents)
                             {
                                 <tr @key="(entry.TripId, entry.EventType)">
                                     <td><time>@entry.AtLocal.ToString("HH:mm:ss")</time></td>
@@ -190,6 +202,7 @@
 @code {
     private DashboardUpdate update = new(null, null);
     private DateOnly? selectedDay;
+    private int selectedActivityBay;
     private CancellationTokenSource? historyRequest;
     private bool disposed;
 
