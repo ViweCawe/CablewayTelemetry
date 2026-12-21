@@ -10,7 +10,9 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<DashboardStationRow> Stations,
     IReadOnlyList<DashboardEventRow> Events,
     IReadOnlyList<CablewayDeparture> Departures,
-    ControlRoomSummary? ControlRoom);
+    IReadOnlyList<DashboardDepartureRow> ScaleRefreshes,
+    ControlRoomSummary? ControlRoom,
+    bool ControlRoomUnavailable);
 
 public sealed record DashboardUpdate(DashboardSnapshot? Data, string? Message);
 
@@ -37,7 +39,10 @@ public sealed class DashboardState
         left.DayLocal == right.DayLocal &&
         left.Stations.SequenceEqual(right.Stations) &&
         left.Events.SequenceEqual(right.Events) &&
-        left.Departures.SequenceEqual(right.Departures) && SameControlRoom(left.ControlRoom, right.ControlRoom));
+        left.Departures.SequenceEqual(right.Departures) &&
+        left.ScaleRefreshes.SequenceEqual(right.ScaleRefreshes) &&
+        left.ControlRoomUnavailable == right.ControlRoomUnavailable &&
+        SameControlRoom(left.ControlRoom, right.ControlRoom));
     private static bool SameControlRoom(ControlRoomSummary? left, ControlRoomSummary? right) =>
         ReferenceEquals(left, right) ||
         (left is not null && right is not null && left.Status == right.Status &&

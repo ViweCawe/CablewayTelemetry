@@ -103,6 +103,10 @@
         {
             <ObservedTrips Summary="controlRoom" />
         }
+        else if (snapshot.ControlRoomUnavailable)
+        {
+            <p class="notice" role="status">Observed trips from the control room are temporarily unavailable.</p>
+        }
 
         <section class="panel board-summary" aria-labelledby="board-heading">
             <header class="section-header">
@@ -124,23 +128,37 @@
             </dl>
         </section>
 
+        var refreshHours = snapshot.ScaleRefreshes
+            .Where(refresh => selectedRefreshBay == 0 ? refresh.BayNumber is 1 or 2 : refresh.BayNumber == selectedRefreshBay)
+            .GroupBy(refresh => refresh.EndedAtLocal.Hour)
+            .Select(hour => (hour.Key, hour.Count()))
+            .ToArray();
+
         <section class="panel activity" aria-labelledby="scale-movements-heading">
             <header class="section-header">
                 <div>
-                    <h2 id="scale-movements-heading">Scale-reported movements per hour</h2>
-                    <p>Completed Lower scale loads by the hour the operator refreshed (SAST)</p>
+                    <h2 id="scale-movements-heading">Scale refreshes per hour</h2>
+                    <p>Each completed load counts once in the hour it was refreshed (SAST).</p>
                 </div>
+                <label class="trip-picker">
+                    <span>Bay</span>
+                    <select aria-label="Filter scale refreshes by bay" @bind="selectedRefreshBay">
+                        <option value="0">Lower station (Bay 1 + Bay 2)</option>
+                        @foreach (var station in snapshot.Stations)
+                        {
+                            <option value="@station.BayNumber">Bay @station.BayNumber (@snapshot.ScaleRefreshes.Count(refresh => refresh.BayNumber == station.BayNumber))</option>
+                        }
+                    </select>
+                </label>
             </header>
-            @if (snapshot.Departures.Count == 0)
+            @if (refreshHours.Length == 0)
             {
-                <p class="empty-readings">No completed Lower scale loads for this date.</p>
+                <p class="empty-readings">No completed scale loads for @RefreshSelection on this date.</p>
             }
             else
             {
-                var scaleHours = snapshot.Departures.GroupBy(trip => trip.AtLocal.Hour)
-                    .Select(hour => (hour.Key, hour.Count())).ToArray();
-                <HourlyCountChart Hours="scaleHours" ChartLabel="Scale-reported movements per hour"
-                                  CountLabel="scale-reported movements" />
+                <HourlyCountChart Hours="refreshHours" ChartLabel="@($"Scale refreshes per hour for {RefreshSelection}")"
+                                  CountLabel="scale refreshes" />
             }
         </section>
 
@@ -203,6 +221,8 @@
     private DashboardUpdate update = new(null, null);
     private DateOnly? selectedDay;
     private int selectedActivityBay;
+    private int selectedRefreshBay;
+    private string RefreshSelection => selectedRefreshBay == 0 ? "the Lower station" : $"Bay {selectedRefreshBay}";
     private CancellationTokenSource? historyRequest;
     private bool disposed;
 
