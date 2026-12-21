@@ -7,7 +7,10 @@ using Microsoft.Extensions.Options;
 namespace CablewayTelemetry.Dashboard.Services;
 
 public sealed record ControlRoomImportStatus(
-    DateTimeOffset? LastCheckedUtc, bool ReadFailed, DateTime? LatestImportedAtLocal = null);
+    DateTimeOffset? LastCheckedUtc, bool ReadFailed, DateTime? LatestImportedAtLocal = null,
+    ControlRoomExportFile? NewestExport = null);
+
+public sealed record ControlRoomExportFile(string Name, DateTimeOffset LastWriteUtc);
 
 public sealed class ControlRoomMonitor(
     ControlRoomCsvData repository, IOptions<ControlRoomCsvOptions> options,
@@ -54,6 +57,7 @@ public sealed class ControlRoomMonitor(
 
             bool readFailed = files.Length == 0;
             var latestImportedAt = Status.LatestImportedAtLocal;
+            ControlRoomExportFile? newestExport = null;
             if (readFailed && !Status.ReadFailed)
                 logger.LogWarning("No dated control-room exports matched in {Folder} from {StartDate:yyyy-MM-dd}.",
                     directory, settings.StartDate);
@@ -62,6 +66,12 @@ public sealed class ControlRoomMonitor(
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
+                    if (newestExport is null)
+                    {
+                        var file = new FileInfo(path);
+                        if (file.Exists)
+                            newestExport = new ControlRoomExportFile(file.Name, file.LastWriteTimeUtc);
+                    }
                     var importedAt = await ImportFileAsync(path, settings, cancellationToken);
                     if (importedAt is not null && (latestImportedAt is null || importedAt > latestImportedAt))
                         latestImportedAt = importedAt;
@@ -73,7 +83,7 @@ public sealed class ControlRoomMonitor(
                 }
             }
 
-            Volatile.Write(ref status, new ControlRoomImportStatus(clock.GetUtcNow(), readFailed, latestImportedAt));
+            Volatile.Write(ref status, new ControlRoomImportStatus(clock.GetUtcNow(), readFailed, latestImportedAt, newestExport));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -84,7 +94,7 @@ public sealed class ControlRoomMonitor(
             if (!Status.ReadFailed)
                 logger.LogWarning(ex, "The control-room export folder will be checked again at the next poll.");
 
-            Volatile.Write(ref status, Status with { LastCheckedUtc = clock.GetUtcNow(), ReadFailed = true });
+            Volatile.Write(ref status, Status with { LastCheckedUtc = clock.GetUtcNow(), ReadFailed = true, NewestExport = null });
         }
     }
 

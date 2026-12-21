@@ -50,11 +50,11 @@ progress.over-capacity::-moz-progress-bar { background: #ac3434; }
 .pairing-note { margin-inline: 21px; }
 .chart-scroll { overflow-x: auto; padding-inline: 21px; }
 .hour-chart { display: flex; list-style: none; padding: 0; margin: 8px 0 15px; gap: 4px; min-width: max-content; }
-.hour-column { min-width: 44px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
+.hour-column { min-width: 76px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
 .bar-area { height: 93px; display: flex; gap: 2px; justify-content: center; align-items: end; border-bottom: 1px solid var(--border); padding-top: 16px; }
 .hour-bar { width: min(64%, 34px); min-height: 2px; height: var(--height); position: relative; background: var(--direction-ink); border-radius: 4px 4px 0 0; }
 .hour-bar span { color: #253f3b; display: block; width: 100%; position: absolute; inset-block-end: calc(100% + 2px); }
-.hour-column time { display: block; margin-top: 4px; white-space: nowrap; }
+.hour-range { display: block; margin-top: 4px; white-space: nowrap; }
 .current-hour time { font-weight: 750; color: var(--teal); }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; font-size: .84rem; }

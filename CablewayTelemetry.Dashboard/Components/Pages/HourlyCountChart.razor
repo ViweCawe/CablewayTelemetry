@@ -9,11 +9,12 @@
         @for (int hour = first; hour <= last; hour++)
         {
             int count = byHour.GetValueOrDefault(hour);
-            <li class="hour-column" aria-label="@($"{hour:00}:00, {count} {CountLabel}")">
+            string range = $"{hour:00}:00–{hour + 1:00}:00";
+            <li class="hour-column" aria-label="@($"{range}, {count} {CountLabel}")">
                 <div class="bar-area">
                     <div class="hour-bar direction-movements" style="@BarHeight(count, max)"><span>@count</span></div>
                 </div>
-                <time>@($"{hour:00}:00")</time>
+                <span class="hour-range">@range</span>
             </li>
         }
     </ol>
