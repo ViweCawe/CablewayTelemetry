@@ -32,7 +32,18 @@ public static class ControlRoomCsv
         while (!parser.EndOfData)
         {
             long line = parser.LineNumber;
-            var row = parser.ReadFields();
+            string[]? row;
+            try
+            {
+                row = parser.ReadFields();
+            }
+            catch (MalformedLineException)
+            {
+                skippedRows++;
+                firstSkippedLine ??= line;
+                continue;
+            }
+
             if (row is null || row.Length < columns.Length ||
                 !DateTime.TryParseExact(row[timestamp], TimestampFormats, CultureInfo.InvariantCulture,
                     DateTimeStyles.AllowWhiteSpaces, out var observedAt) ||

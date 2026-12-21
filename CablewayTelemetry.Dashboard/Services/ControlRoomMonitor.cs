@@ -6,7 +6,8 @@ using Microsoft.Extensions.Options;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
-public sealed record ControlRoomImportStatus(DateTimeOffset? LastCheckedUtc, bool ReadFailed);
+public sealed record ControlRoomImportStatus(
+    DateTimeOffset? LastCheckedUtc, bool ReadFailed, DateTime? LatestImportedAtLocal = null);
 
 public sealed class ControlRoomMonitor(
     ControlRoomCsvData repository, IOptions<ControlRoomCsvOptions> options,
@@ -27,9 +28,11 @@ public sealed class ControlRoomMonitor(
             return;
         }
 
-        logger.LogInformation("Control-room export scan started from {StartDate:yyyy-MM-dd}.", options.Value.StartDate);
+        var settings = options.Value;
+        logger.LogInformation("Control-room export scan started from {StartDate:yyyy-MM-dd}, polling every {Seconds} seconds.",
+            settings.StartDate, settings.PollIntervalSeconds);
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(3), clock);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(settings.PollIntervalSeconds), clock);
         do
         {
             await ImportAsync(stoppingToken);
@@ -45,11 +48,12 @@ public sealed class ControlRoomMonitor(
             string directory = GetDirectory(settings.Path);
             var files = Directory.EnumerateFiles(directory)
                 .Where(path => TryGetFileDate(path, out var day) && day >= settings.StartDate)
-                .OrderBy(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(path => path, StringComparer.Ordinal)
                 .ToArray();
 
             bool readFailed = files.Length == 0;
+            var latestImportedAt = Status.LatestImportedAtLocal;
             if (readFailed && !Status.ReadFailed)
                 logger.LogWarning("No dated control-room exports matched in {Folder} from {StartDate:yyyy-MM-dd}.",
                     directory, settings.StartDate);
@@ -58,7 +62,9 @@ public sealed class ControlRoomMonitor(
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    await ImportFileAsync(path, settings, cancellationToken);
+                    var importedAt = await ImportFileAsync(path, settings, cancellationToken);
+                    if (importedAt is not null && (latestImportedAt is null || importedAt > latestImportedAt))
+                        latestImportedAt = importedAt;
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -67,7 +73,7 @@ public sealed class ControlRoomMonitor(
                 }
             }
 
-            Volatile.Write(ref status, new ControlRoomImportStatus(clock.GetUtcNow(), readFailed));
+            Volatile.Write(ref status, new ControlRoomImportStatus(clock.GetUtcNow(), readFailed, latestImportedAt));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -78,11 +84,11 @@ public sealed class ControlRoomMonitor(
             if (!Status.ReadFailed)
                 logger.LogWarning(ex, "The control-room export folder will be checked again at the next poll.");
 
-            Volatile.Write(ref status, Status with { ReadFailed = true });
+            Volatile.Write(ref status, Status with { LastCheckedUtc = clock.GetUtcNow(), ReadFailed = true });
         }
     }
 
-    private async Task ImportFileAsync(string path, ControlRoomCsvOptions settings, CancellationToken cancellationToken)
+    private async Task<DateTime?> ImportFileAsync(string path, ControlRoomCsvOptions settings, CancellationToken cancellationToken)
     {
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, useAsync: true);
@@ -90,7 +96,7 @@ public sealed class ControlRoomMonitor(
         string csv = await reader.ReadToEndAsync(cancellationToken);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(csv));
         if (importedHashes.TryGetValue(path, out var previousHash) && hash.AsSpan().SequenceEqual(previousHash))
-            return;
+            return null;
 
         var start = settings.StartDate.ToDateTime(TimeOnly.MinValue);
         var parsed = ControlRoomCsv.ReadPositions(csv, settings);
@@ -101,16 +107,19 @@ public sealed class ControlRoomMonitor(
                 name, parsed.SkippedRows, parsed.FirstSkippedLine);
 
         var positions = parsed.Positions.Where(position => position.ObservedAtLocal >= start).ToArray();
+        DateTime? latestImportedAt = null;
         if (positions.Length == 0)
             logger.LogWarning("Control-room export {FileName} contains no usable position readings from {StartDate:yyyy-MM-dd}.",
                 name, settings.StartDate);
         else
         {
             await repository.ImportAsync(positions, cancellationToken);
-            logger.LogInformation("Control-room export {FileName} submitted {Count} unique position readings to SQL.",
-                name, positions.Length);
+            latestImportedAt = positions.Max(position => position.ObservedAtLocal);
+            logger.LogInformation("Control-room export {FileName} submitted {Count} position readings to SQL through {LatestReading:yyyy-MM-dd HH:mm:ss} SAST.",
+                name, positions.Length, latestImportedAt);
         }
         importedHashes[path] = hash;
+        return latestImportedAt;
     }
 
     private static bool TryGetFileDate(string path, out DateOnly date)
