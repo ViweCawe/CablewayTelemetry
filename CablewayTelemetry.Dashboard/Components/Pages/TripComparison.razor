@@ -2,55 +2,77 @@
     <header class="section-header">
         <div>
             <h2 id="comparison-heading">Cabin totals by departure</h2>
-            <p>Compare the Lower cabin going up with Bay 3 coming down.</p>
+            <p>Compare reported loads going up and down.</p>
         </div>
-        <div class="metric-toggle" role="group" aria-label="Comparison metric">
-            <button type="button" aria-pressed="@(!showPeople ? "true" : "false")" @onclick="() => showPeople = false">Weight (kg)</button>
-            <button type="button" aria-pressed="@(showPeople ? "true" : "false")" @onclick="() => showPeople = true">People</button>
+        <div class="dashboard-tools">
+            <label class="trip-picker">
+                <span>View</span>
+                <select aria-label="Comparison view" @bind="groupByHour">
+                    <option value="0">By departure</option>
+                    <option value="1">Hourly totals</option>
+                </select>
+            </label>
+            <label class="trip-picker">
+                <span>Departure hour (SAST)</span>
+                <select aria-label="Departure hour" @bind="selectedHour">
+                    <option value="-1">All hours</option>
+                    @foreach (int hour in Enumerable.Range(0, 24))
+                    {
+                        <option value="@hour">@HourLabel(hour)</option>
+                    }
+                </select>
+            </label>
+            <div class="metric-toggle" role="group" aria-label="Comparison metric">
+                <button type="button" aria-pressed="@(!showPeople ? "true" : "false")" @onclick="() => showPeople = false">Weight (kg)</button>
+                <button type="button" aria-pressed="@(showPeople ? "true" : "false")" @onclick="() => showPeople = true">People</button>
+            </div>
         </div>
     </header>
 
-    @if (Departures.Count == 0)
+    @{
+        var columns = DisplayColumns().ToArray();
+    }
+    @if (columns.Length == 0)
     {
-        <p class="empty-readings">No completed Lower departures for this date.</p>
+        <p class="empty-readings">No completed Lower loads in the selected period.</p>
     }
     else
     {
-        var maximum = Math.Max(1, Departures.Max(trip => Math.Max(Value(trip.Up) ?? 0, Value(trip.Down) ?? 0)));
+        var maximum = Math.Max(1, columns.Max(column => Math.Max(column.Up ?? 0, column.Down ?? 0)));
         <ul class="direction-legend" aria-label="Chart series">
             <li class="direction-up">Up · Bay 1 or Bay 2</li>
             <li class="direction-down">Down · Bay 3</li>
         </ul>
         <div class="comparison-scroll">
-            <ol class="trip-bars" aria-label="Cabin comparison by departure time">
-                @foreach (var trip in Departures)
+            <ol class="trip-bars" aria-label="Cabin loads by departure time">
+                @foreach (var column in columns)
                 {
-                    var up = Value(trip.Up);
-                    var down = Value(trip.Down);
-                    <li @key="trip.Up.TripId"
-                        aria-label="@($"{trip.AtLocal:HH:mm:ss}, up Bay {trip.Up.BayNumber} {Format(up)}, down {Format(down)}")">
+                    string downLabel = column.UnconfirmedDown > 0
+                        ? $"{Format(column.Down)}, {column.UnconfirmedDown} Down totals unavailable"
+                        : Format(column.Down);
+                    <li @key="column.Key" aria-label="@($"{column.Label}, up {column.UpBay} {Format(column.Up)}, down {downLabel}")">
                         <div class="trip-bar-pair">
-                            <div class="trip-bar direction-up" style="@Height(up, maximum)" title="@Format(up)">
-                                <span>@FormatValue(up)</span>
+                            <div class="trip-bar direction-up" style="@Height(column.Up, maximum)" title="@Format(column.Up)">
+                                <span>@FormatValue(column.Up)</span>
                             </div>
-                            @if (down.HasValue)
+                            @if (column.Down.HasValue)
                             {
-                                <div class="trip-bar direction-down" style="@Height(down, maximum)" title="@Format(down)">
-                                    <span>@FormatValue(down)</span>
+                                <div class="trip-bar direction-down" style="@Height(column.Down, maximum)" title="@downLabel">
+                                    <span>@FormatValue(column.Down)@(column.UnconfirmedDown > 0 ? "*" : "")</span>
                                 </div>
                             }
                             else
                             {
-                                <div class="trip-bar missing-cabin" title="Down cabin total unavailable"><span>—</span></div>
+                                <div class="trip-bar missing-cabin" title="@downLabel"><span>—</span></div>
                             }
                         </div>
-                        <time>@trip.AtLocal.ToString("HH:mm:ss")</time>
-                        <small>Bay @trip.Up.BayNumber up</small>
+                        <span>@column.Label</span>
+                        <small>@column.Detail</small>
                     </li>
                 }
             </ol>
         </div>
-        <p class="comparison-note">A dash marks a missing total. Zero is a reported empty load.</p>
+        <p class="comparison-note">A dash marks an unavailable total. Zero is a reported empty load. An asterisk marks a partial hourly total.</p>
     }
 </section>
 
@@ -59,6 +81,37 @@
     public IReadOnlyList<CablewayDeparture> Departures { get; set; } = [];
 
     private bool showPeople;
+    private int groupByHour;
+    private int selectedHour = -1;
+
+    private IEnumerable<ChartColumn> DisplayColumns()
+    {
+        var filtered = Departures.Where(trip => selectedHour < 0 || trip.AtLocal.Hour == selectedHour);
+        if (groupByHour == 1)
+        {
+            foreach (var hour in filtered.GroupBy(trip => trip.AtLocal.Hour))
+            {
+                var up = hour.Select(trip => Value(trip.Up)).ToArray();
+                var down = hour.Select(trip => Value(trip.Down)).ToArray();
+                int missing = down.Count(value => !value.HasValue);
+                yield return new ChartColumn(hour.Key, HourLabel(hour.Key),
+                    $"{down.Length} {(down.Length == 1 ? "movement" : "movements")}", "",
+                    up.Any(value => value.HasValue) ? up.Sum() : null,
+                    missing < down.Length ? down.Sum() : null,
+                    missing);
+            }
+        }
+        else
+        {
+            foreach (var trip in filtered)
+            {
+                var down = Value(trip.Down);
+                yield return new ChartColumn(trip.Up.TripId, trip.AtLocal.ToString("HH:mm:ss"),
+                    $"Bay {trip.Up.BayNumber} up", $"Bay {trip.Up.BayNumber}",
+                    Value(trip.Up), down, down.HasValue ? 0 : 1);
+            }
+        }
+    }
 
     private decimal? Value(DashboardDepartureRow? report) =>
         showPeople ? report?.TotalPeople : report?.TotalKg;
@@ -69,6 +122,11 @@
     private string Format(decimal? value) =>
         value is null ? "total unavailable" : $"{FormatValue(value)} {(showPeople ? "people" : "kg")}";
 
+    private static string HourLabel(int hour) => $"{hour:00}:00–{hour + 1:00}:00";
+
     private static string Height(decimal? value, decimal max) =>
         $"--height:{(100 * Math.Max(0, value ?? 0) / max).ToString("0.##", CultureInfo.InvariantCulture)}%";
+
+    private sealed record ChartColumn(long Key, string Label, string Detail, string UpBay,
+        decimal? Up, decimal? Down, int UnconfirmedDown);
 }

@@ -1,0 +1,34 @@
+@{
+    int max = Math.Max(1, Hours.Max(hour => hour.Count));
+    var byHour = Hours.ToDictionary(hour => hour.Hour, hour => hour.Count);
+    int first = byHour.Keys.Min();
+    int last = byHour.Keys.Max();
+}
+<div class="chart-scroll">
+    <ol class="hour-chart" aria-label="@ChartLabel">
+        @for (int hour = first; hour <= last; hour++)
+        {
+            int count = byHour.GetValueOrDefault(hour);
+            <li class="hour-column" aria-label="@($"{hour:00}:00, {count} {CountLabel}")">
+                <div class="bar-area">
+                    <div class="hour-bar direction-movements" style="@BarHeight(count, max)"><span>@count</span></div>
+                </div>
+                <time>@($"{hour:00}:00")</time>
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(int Hour, int Count)> Hours { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string ChartLabel { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string CountLabel { get; set; } = "";
+
+    private static string BarHeight(int count, int max) =>
+        $"--height:{(100m * count / max).ToString("0.##", CultureInfo.InvariantCulture)}%";
+}

@@ -1,0 +1,53 @@
+<section class="panel activity" aria-labelledby="observed-trips-heading">
+    <header class="section-header">
+        <div>
+            <h2 id="observed-trips-heading">Observed trips per hour</h2>
+            <p>Control-room CSV · Hour of the first confirmed opposite dock (SAST)</p>
+        </div>
+        <dl class="observed-trip-total">
+            <div><dt>Observed trips</dt><dd>@Summary.Hours.Sum(hour => hour.Trips)</dd></div>
+        </dl>
+    </header>
+
+    @if (Summary.Status.ReadFailed)
+    {
+        <p class="empty-readings" role="status">Some control-room exports could not be read. Showing saved observations. Retrying at the next check.</p>
+    }
+    @if (Summary.Status.LastCheckedUtc is { } checkedAt)
+    {
+        <p class="pairing-note">Export folder last checked @checkedAt.ToOffset(TimeSpan.FromHours(2)).ToString("HH:mm:ss") SAST</p>
+    }
+    @if (Summary.LatestDock is { } dock)
+    {
+        <div class="trip-detail">
+            <p class="trip-time">Last confirmed dock <strong>@dock.ObservedAtLocal.ToString("dd MMM HH:mm:ss") SAST</strong></p>
+            <dl class="trip-cabins">
+                <div><dt>Top Station</dt><dd><strong>@dock.TopCabinName</strong></dd></div>
+                <div><dt>Lower Station</dt><dd><strong>@dock.LowerCabinName</strong></dd></div>
+            </dl>
+            @if (dock.LatestObservationAtLocal > dock.ObservedAtLocal)
+            {
+                <p class="trip-time">A newer position reading has no confirmed docking assignment.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="empty-readings">Cabin locations are awaiting a confirmed dock.</p>
+    }
+    @if (Summary.Hours.Count == 0)
+    {
+        <p class="empty-readings">No opposite docks were observed on this date.</p>
+    }
+    else
+    {
+        <HourlyCountChart Hours="Summary.Hours.Select(hour => (hour.Hour, hour.Trips)).ToArray()"
+                          ChartLabel="Observed trips per hour" CountLabel="observed trips" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public ControlRoomSummary Summary { get; set; } = default!;
+
+}

@@ -1,14 +1,18 @@
+using CablewayTelemetry.DataLibrary.Data;
 using CablewayTelemetry.DataLibrary.Models;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
+public sealed record ControlRoomSummary(ControlRoomImportStatus Status, IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);
+
 public sealed record DashboardSnapshot(
     DateTime DayLocal,
-    int CurrentHour,
     IReadOnlyList<DashboardStationRow> Stations,
     IReadOnlyList<DashboardEventRow> Events,
-    IReadOnlyList<HourlyTrips> Hours,
-    IReadOnlyList<CablewayDeparture> Departures);
+    IReadOnlyList<CablewayDeparture> Departures,
+    IReadOnlyList<DashboardDepartureRow> ScaleRefreshes,
+    ControlRoomSummary? ControlRoom,
+    bool ControlRoomUnavailable);
 
 public sealed record DashboardUpdate(DashboardSnapshot? Data, string? Message);
 
@@ -32,9 +36,15 @@ public sealed class DashboardState
     private static bool SameData(DashboardSnapshot? left, DashboardSnapshot? right) =>
         ReferenceEquals(left, right) ||
         (left is not null && right is not null &&
-        left.DayLocal == right.DayLocal && left.CurrentHour == right.CurrentHour &&
+        left.DayLocal == right.DayLocal &&
         left.Stations.SequenceEqual(right.Stations) &&
         left.Events.SequenceEqual(right.Events) &&
-        left.Hours.SequenceEqual(right.Hours) &&
-        left.Departures.SequenceEqual(right.Departures));
+        left.Departures.SequenceEqual(right.Departures) &&
+        left.ScaleRefreshes.SequenceEqual(right.ScaleRefreshes) &&
+        left.ControlRoomUnavailable == right.ControlRoomUnavailable &&
+        SameControlRoom(left.ControlRoom, right.ControlRoom));
+    private static bool SameControlRoom(ControlRoomSummary? left, ControlRoomSummary? right) =>
+        ReferenceEquals(left, right) ||
+        (left is not null && right is not null && left.Status == right.Status &&
+            left.LatestDock == right.LatestDock && left.Hours.SequenceEqual(right.Hours));
 }

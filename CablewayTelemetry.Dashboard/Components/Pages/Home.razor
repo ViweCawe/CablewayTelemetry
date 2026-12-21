@@ -97,68 +97,95 @@
 
         var dailyTotals = LoadTotals.FromReports(snapshot.Departures.SelectMany(trip => new[] { trip.Up, trip.Down }));
         var incomplete = snapshot.Departures.Count(trip => !trip.BothCabinsReported);
+        int? observedTripCount = snapshot.ControlRoom?.LatestDock is null
+            ? null : snapshot.ControlRoom.Hours.Sum(hour => hour.Trips);
+        @if (snapshot.ControlRoom is { } controlRoom)
+        {
+            <ObservedTrips Summary="controlRoom" />
+        }
+        else if (snapshot.ControlRoomUnavailable)
+        {
+            <p class="notice" role="status">Observed trips from the control room are temporarily unavailable.</p>
+        }
+
         <section class="panel board-summary" aria-labelledby="board-heading">
             <header class="section-header">
                 <div>
                     <h2 id="board-heading">Daily board summary</h2>
                     @if (incomplete > 0)
                     {
-                        <p>@incomplete of @snapshot.Departures.Count movements missing a Bay 3 load total.</p>
+                        <p>@incomplete of @snapshot.Departures.Count Lower scale reports without a confirmed Bay 3 load total.</p>
                     }
                 </div>
             </header>
             <dl class="board-metrics">
-                <div><dt>Bay 1 up</dt><dd>@snapshot.Hours.Sum(hour => hour.Bay1Trips)</dd></div>
-                <div><dt>Bay 2 up</dt><dd>@snapshot.Hours.Sum(hour => hour.Bay2Trips)</dd></div>
-                <div class="board-highlight"><dt>Total up</dt><dd>@snapshot.Departures.Count</dd></div>
-                <div class="board-highlight"><dt>Bay 3 down</dt><dd>@snapshot.Departures.Count</dd></div>
-                <div class="board-highlight"><dt>Cableway movements</dt><dd>@snapshot.Departures.Count</dd></div>
+                <div class="board-highlight"><dt>Observed cableway trips</dt><dd>@FormatPeople(observedTripCount)</dd></div>
+                <div><dt>Bay 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
+                <div><dt>Bay 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
                 <div><dt>Reported passengers</dt><dd>@dailyTotals.People.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                 <div><dt>Reported total weight</dt><dd>@FormatWeight(dailyTotals.WeightKg) <small>kg</small></dd></div>
                 <div><dt>Average weight</dt><dd>@FormatWeight(dailyTotals.AverageKgPerPerson) <small>kg/person</small></dd></div>
             </dl>
         </section>
 
-        <TripHistory Departures="snapshot.Departures" @key="snapshot.DayLocal" />
+        var refreshHours = snapshot.ScaleRefreshes
+            .Where(refresh => selectedRefreshBay == 0 ? refresh.BayNumber is 1 or 2 : refresh.BayNumber == selectedRefreshBay)
+            .GroupBy(refresh => refresh.EndedAtLocal.Hour)
+            .Select(hour => (hour.Key, hour.Count()))
+            .ToArray();
 
-        var hourCount = Math.Max(snapshot.CurrentHour,
-            snapshot.Hours.Where(hour => hour.Trips > 0).Select(hour => hour.Hour).DefaultIfEmpty(0).Max()) + 1;
-        var hours = snapshot.Hours.Take(hourCount).ToArray();
-        var max = Math.Max(1, hours.Max(hour => hour.Trips));
-
-        <section class="panel activity" aria-labelledby="activity-heading">
+        <section class="panel activity" aria-labelledby="scale-movements-heading">
             <header class="section-header">
                 <div>
-                    <h2 id="activity-heading">Cableway movements per hour</h2>
-                    <p>Each movement has one cabin up and one cabin down.</p>
+                    <h2 id="scale-movements-heading">Scale refreshes per hour</h2>
+                    <p>Each completed load counts once in the hour it was refreshed (SAST).</p>
                 </div>
+                <label class="trip-picker">
+                    <span>Bay</span>
+                    <select aria-label="Filter scale refreshes by bay" @bind="selectedRefreshBay">
+                        <option value="0">Lower station (Bay 1 + Bay 2)</option>
+                        @foreach (var station in snapshot.Stations)
+                        {
+                            <option value="@station.BayNumber">Bay @station.BayNumber (@snapshot.ScaleRefreshes.Count(refresh => refresh.BayNumber == station.BayNumber))</option>
+                        }
+                    </select>
+                </label>
             </header>
-            <div class="chart-scroll">
-                <ol class="hour-chart" aria-label="Trips per hour for the selected date">
-                    @foreach (var hour in hours)
-                    {
-                        <li class="hour-column @(selectedDay is null && hour.Hour == snapshot.CurrentHour ? "current-hour" : "")"
-                            aria-label="@($"{hour.Hour:00}:00, {hour.UpTrips} up, {hour.DownTrips} down, {hour.Trips} movements")">
-                            <div class="bar-area">
-                                <div class="hour-bar direction-movements" style="@BarHeight(hour.Trips, max)"><span>@hour.Trips</span></div>
-                            </div>
-                            <time>@($"{hour.Hour:00}:00")</time>
-                        </li>
-                    }
-                </ol>
-            </div>
+            @if (refreshHours.Length == 0)
+            {
+                <p class="empty-readings">No completed scale loads for @RefreshSelection on this date.</p>
+            }
+            else
+            {
+                <HourlyCountChart Hours="refreshHours" ChartLabel="@($"Scale refreshes per hour for {RefreshSelection}")"
+                                  CountLabel="scale refreshes" />
+            }
         </section>
 
+        <TripHistory Departures="snapshot.Departures" @key="snapshot.DayLocal" />
+
         <TripComparison Departures="snapshot.Departures" />
+
+        var loadEvents = snapshot.Events.Where(entry => selectedActivityBay == 0 || entry.BayNumber == selectedActivityBay).ToArray();
 
         <section class="panel readings" aria-labelledby="events-heading">
             <header class="section-header"><div>
                 <h2 id="events-heading">Load activity</h2>
-                <p>Refresh totals and the start of each new load</p>
-            </div></header>
-            @if (snapshot.Events.Count == 0)
+                <p>Latest 18 load events per bay</p>
+            </div>
+                <label class="trip-picker">
+                    <span>Bay</span>
+                    <select aria-label="Filter load activity by bay" @bind="selectedActivityBay">
+                        <option value="0">All bays</option>
+                        <option value="1">Bay 1</option>
+                        <option value="2">Bay 2</option>
+                        <option value="3">Bay 3</option>
+                    </select>
+                </label>
+            </header>
+            @if (loadEvents.Length == 0)
             {
-                <p class="empty-readings">No load activity for this date.</p>
+                <p class="empty-readings">@(selectedActivityBay == 0 ? "No load activity for this date." : $"No load activity for Bay {selectedActivityBay} on this date.")</p>
             }
             else
             {
@@ -169,7 +196,7 @@
                             <th scope="col">People</th><th scope="col">Weight (kg)</th>
                         </tr></thead>
                         <tbody>
-                            @foreach (var entry in snapshot.Events)
+                            @foreach (var entry in loadEvents)
                             {
                                 <tr @key="(entry.TripId, entry.EventType)">
                                     <td><time>@entry.AtLocal.ToString("HH:mm:ss")</time></td>
@@ -193,6 +220,9 @@
 @code {
     private DashboardUpdate update = new(null, null);
     private DateOnly? selectedDay;
+    private int selectedActivityBay;
+    private int selectedRefreshBay;
+    private string RefreshSelection => selectedRefreshBay == 0 ? "the Lower station" : $"Bay {selectedRefreshBay}";
     private CancellationTokenSource? historyRequest;
     private bool disposed;
 
@@ -273,9 +303,6 @@
 
     private static string FormatWhole(decimal number) =>
         number.ToString("N0", CultureInfo.InvariantCulture);
-
-    private static string BarHeight(int count, int max) =>
-        $"--height:{CssNumber(100m * count / max)}%";
 
     private static string CssNumber(decimal number) =>
         number.ToString("0.##", CultureInfo.InvariantCulture);

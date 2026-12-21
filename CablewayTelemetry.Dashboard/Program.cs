@@ -15,6 +15,15 @@ builder.Services.AddOptions<DashboardOptions>()
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new DashboardData(builder.Configuration.GetConnectionString("CablewayTelemetry")));
+builder.Services.AddOptions<ControlRoomCsvOptions>()
+    .BindConfiguration("ControlRoomCsv")
+    .Validate(options => options.TopDockFirstBandMinMetres is >= 1190m and <= 1199m
+        && options.LowerDockMaxMetres is > 0m and <= 10m && !string.IsNullOrWhiteSpace(options.TimestampColumn),
+        "Check the control-room CSV timestamp column and docking bands.")
+    .ValidateOnStart();
+builder.Services.AddSingleton(new ControlRoomCsvData(builder.Configuration.GetConnectionString("CablewayTelemetry")));
+builder.Services.AddSingleton<ControlRoomMonitor>();
+builder.Services.AddHostedService(services => services.GetRequiredService<ControlRoomMonitor>());
 builder.Services.AddSingleton<DashboardState>();
 builder.Services.AddSingleton<DashboardQuery>();
 builder.Services.AddHostedService<DashboardMonitor>();
