@@ -113,8 +113,8 @@ public sealed class ControlRoomMonitor(
         string name = Path.GetFileName(path);
         if (parsed.SkippedRows > 0)
             logger.LogWarning(
-                "Control-room export {FileName} skipped {SkippedRows} rows with invalid positions or timestamps. First skipped line: {Line}.",
-                name, parsed.SkippedRows, parsed.FirstSkippedLine);
+                "Control-room export {FileName} skipped {SkippedRows} rows. First skipped line {Line}: {Reason}.",
+                name, parsed.SkippedRows, parsed.FirstSkippedLine, parsed.FirstSkippedReason);
 
         var positions = parsed.Positions.Where(position => position.ObservedAtLocal >= start).ToArray();
         DateTime? latestImportedAt = null;

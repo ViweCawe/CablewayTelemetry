@@ -5,7 +5,7 @@ using Microsoft.VisualBasic.FileIO;
 namespace CablewayTelemetry.Dashboard.Services;
 
 public sealed record ControlRoomCsvRead(
-    HashSet<CabinPositionObservation> Positions, int SkippedRows, long? FirstSkippedLine);
+    HashSet<CabinPositionObservation> Positions, int SkippedRows, long? FirstSkippedLine, string? FirstSkippedReason);
 
 public static class ControlRoomCsv
 {
@@ -24,10 +24,12 @@ public static class ControlRoomCsv
         int timestamp = ColumnIndex(columns, options.TimestampColumn);
         int cabinOne = ColumnIndex(columns, "cabin1_pos_m");
         int cabinTwo = ColumnIndex(columns, "cabin2_pos_m");
+        int lastRequiredColumn = Math.Max(timestamp, Math.Max(cabinOne, cabinTwo));
         var positions = new HashSet<CabinPositionObservation>();
 
         int skippedRows = 0;
         long? firstSkippedLine = null;
+        string? firstSkippedReason = null;
 
         while (!parser.EndOfData)
         {
@@ -39,26 +41,41 @@ public static class ControlRoomCsv
             }
             catch (MalformedLineException)
             {
-                skippedRows++;
-                firstSkippedLine ??= line;
+                Skip(line, "invalid CSV quoting");
                 continue;
             }
 
-            if (row is null || row.Length < columns.Length ||
-                !DateTime.TryParseExact(row[timestamp], TimestampFormats, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AllowWhiteSpaces, out var observedAt) ||
-                !decimal.TryParse(row[cabinOne], NumberStyles.Float, CultureInfo.InvariantCulture, out var first) ||
+            if (row is null || row.Length <= lastRequiredColumn)
+            {
+                Skip(line, "missing a required timestamp or cabin position column");
+                continue;
+            }
+
+            if (!DateTime.TryParseExact(row[timestamp], TimestampFormats, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AllowWhiteSpaces, out var observedAt))
+            {
+                Skip(line, $"missing or unsupported timestamp in {options.TimestampColumn}");
+                continue;
+            }
+
+            if (!decimal.TryParse(row[cabinOne], NumberStyles.Float, CultureInfo.InvariantCulture, out var first) ||
                 !decimal.TryParse(row[cabinTwo], NumberStyles.Float, CultureInfo.InvariantCulture, out var second))
             {
-                skippedRows++;
-                firstSkippedLine ??= line;
+                Skip(line, "missing or invalid cabin position");
                 continue;
             }
 
             positions.Add(new CabinPositionObservation(observedAt, first, second));
         }
 
-        return new ControlRoomCsvRead(positions, skippedRows, firstSkippedLine);
+        return new ControlRoomCsvRead(positions, skippedRows, firstSkippedLine, firstSkippedReason);
+
+        void Skip(long line, string reason)
+        {
+            skippedRows++;
+            firstSkippedLine ??= line;
+            firstSkippedReason ??= reason;
+        }
     }
 
     private static int ColumnIndex(string[] columns, string name)

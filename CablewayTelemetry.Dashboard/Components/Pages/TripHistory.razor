@@ -21,10 +21,10 @@
                 <label class="trip-picker">
                     <span>Trip</span>
                     <select aria-label="Select trip" @bind="selectedTripId" @bind:after="LoadReadingsAsync">
-                        <option value="">Latest trip</option>
+                        <option value="">Latest reported load</option>
                         @foreach (var trip in FilteredTrips().Reverse())
                         {
-                            <option value="@trip.Up.TripId">@trip.AtLocal.ToString("HH:mm:ss") · Bay @trip.Up.BayNumber up</option>
+                            <option value="@trip.Up.TripId">@TripLabel(trip)</option>
                         }
                     </select>
                 </label>
@@ -36,7 +36,7 @@
     {
         var totals = LoadTotals.FromReports(new[] { tripDetail.Up, tripDetail.Down });
         <div class="trip-detail">
-            <p class="trip-time">Departed <strong>@tripDetail.AtLocal.ToString("HH:mm:ss")</strong></p>
+            <p class="trip-time">Lower scale refreshed <strong>@tripDetail.AtLocal.ToString("HH:mm:ss")</strong></p>
             <div class="trip-cabins">
                 @foreach (var cabin in new[] { (Label: "Lower · Up", Report: tripDetail.Up), (Label: "Top · Down", Report: tripDetail.Down) })
                 {
@@ -133,9 +133,26 @@
     private IEnumerable<CablewayDeparture> FilteredTrips() =>
         Departures.Where(trip => selectedBay == 0 || selectedBay == trip.Up.BayNumber);
 
-    private CablewayDeparture? SelectedTrip() => FilteredTrips()
-        .Select(trip => (CablewayDeparture?)trip)
-        .LastOrDefault(trip => selectedTripId is null || trip?.Up.TripId == selectedTripId);
+    private CablewayDeparture? SelectedTrip()
+    {
+        var trips = FilteredTrips().Select(trip => (CablewayDeparture?)trip);
+        if (selectedTripId is { } explicitId)
+            return trips.LastOrDefault(trip => trip?.Up.TripId == explicitId);
+
+        return trips.LastOrDefault(trip => HasLoad(trip?.Up) || HasLoad(trip?.Down))
+            ?? trips.LastOrDefault();
+    }
+
+    private static bool HasLoad(DashboardDepartureRow? report) =>
+        report is { TotalKg: > 0 } or { TotalPeople: > 0 };
+
+    private static string TripLabel(CablewayDeparture trip)
+    {
+        var label = $"{trip.AtLocal:HH:mm:ss} · Bay {trip.Up.BayNumber} up";
+        return trip.Up is { TotalKg: 0, TotalPeople: 0 }
+            ? $"{label} · Empty load #{trip.Up.TripId}"
+            : label;
+    }
 
     private Task ChangeBayAsync()
     {
