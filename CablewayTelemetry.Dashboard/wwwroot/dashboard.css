@@ -50,11 +50,27 @@ progress.over-capacity::-moz-progress-bar { background: #ac3434; }
 .pairing-note { margin-inline: 21px; }
 .chart-scroll { overflow-x: auto; padding-inline: 21px; }
 .hour-chart { display: flex; list-style: none; padding: 0; margin: 8px 0 15px; gap: 4px; min-width: max-content; }
-.hour-column { min-width: 44px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
+.hour-column { min-width: 76px; flex: 1; text-align: center; font-size: .68rem; color: var(--muted); }
 .bar-area { height: 93px; display: flex; gap: 2px; justify-content: center; align-items: end; border-bottom: 1px solid var(--border); padding-top: 16px; }
 .hour-bar { width: min(64%, 34px); min-height: 2px; height: var(--height); position: relative; background: var(--direction-ink); border-radius: 4px 4px 0 0; }
 .hour-bar span { color: #253f3b; display: block; width: 100%; position: absolute; inset-block-end: calc(100% + 2px); }
-.hour-column time { display: block; margin-top: 4px; white-space: nowrap; }
+.hour-range { display: block; margin-top: 4px; white-space: nowrap; }
+.flow-metrics { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
+.flow-metrics dd { color: var(--direction-ink, inherit); }
+.flow-chart { gap: 0; }
+.flow-plot { height: 120px; display: flex; justify-content: center; align-items: end; gap: 4px; border-bottom: 1px solid var(--border); position: relative; margin-top: 8px; }
+.flow-point { position: absolute; left: 50%; bottom: var(--position); transform: translate(-50%, 50%); width: 7px; height: 7px; border-radius: 50%; background: var(--direction-ink); z-index: 1; }
+.flow-segment { position: absolute; left: 50%; inset-block: 0; width: 100%; background: var(--direction-ink);
+    clip-path: polygon(0 calc(100% - var(--start) - 1px), 100% calc(100% - var(--end) - 1px),
+        100% calc(100% - var(--end) + 1px), 0 calc(100% - var(--start) + 1px)); }
+.flow-value { display: block; color: var(--direction-ink); }
+.flow-note { margin-bottom: 12px; }
+.flow-arrivals { margin-bottom: 10px; }
+.flow-arrivals summary { padding-inline: 21px; }
+@media (max-width: 670px) {
+    .passenger-flow .section-header { flex-wrap: wrap; }
+    .passenger-flow .flow-metrics { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}
 .current-hour time { font-weight: 750; color: var(--teal); }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; font-size: .84rem; }

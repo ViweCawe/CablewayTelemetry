@@ -5,6 +5,7 @@ using CablewayTelemetry.DataLibrary.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddMemoryCache();
 builder.Services.AddOptions<DashboardOptions>()
     .BindConfiguration("Dashboard")
     .Validate(options => options.HasValidFeedNames(),
@@ -17,6 +18,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new DashboardData(builder.Configuration.GetConnectionString("CablewayTelemetry")));
 builder.Services.AddOptions<ControlRoomCsvOptions>()
     .BindConfiguration("ControlRoomCsv")
+    .Validate(options => options.PollIntervalSeconds is >= 5 and <= 300,
+        "Set the control-room CSV polling interval to 5–300 seconds.")
     .Validate(options => options.TopDockFirstBandMinMetres is >= 1190m and <= 1199m
         && options.LowerDockMaxMetres is > 0m and <= 10m && !string.IsNullOrWhiteSpace(options.TimestampColumn),
         "Check the control-room CSV timestamp column and docking bands.")

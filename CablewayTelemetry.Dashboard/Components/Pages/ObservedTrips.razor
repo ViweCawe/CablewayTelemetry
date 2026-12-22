@@ -17,6 +17,16 @@
     {
         <p class="pairing-note">Export folder last checked @checkedAt.ToOffset(TimeSpan.FromHours(2)).ToString("HH:mm:ss") SAST</p>
     }
+    @if (Summary.Status.NewestExport is { } export)
+    {
+        <p class="pairing-note">
+            Newest export <strong>@export.Name</strong> · Last modified @export.LastWriteUtc.ToOffset(TimeSpan.FromHours(2)).ToString("dd MMM HH:mm:ss") SAST
+        </p>
+    }
+    @if (Summary.Status.LatestImportedAtLocal is { } importedAt)
+    {
+        <p class="pairing-note">Latest CSV position imported @importedAt.ToString("dd MMM HH:mm:ss") SAST</p>
+    }
     @if (Summary.LatestDock is { } dock)
     {
         <div class="trip-detail">
