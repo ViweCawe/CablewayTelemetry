@@ -7,8 +7,15 @@ namespace CablewayTelemetry.DataLibrary.Data;
 
 public sealed record CabinPositionObservation(DateTime ObservedAtLocal, decimal CabinOneMetres, decimal CabinTwoMetres);
 public sealed record ObservedTripsHour(int Hour, int Trips);
-public sealed record ConfirmedCabinDock(
-    DateTime ObservedAtLocal, string TopCabinName, string LowerCabinName, DateTime LatestObservationAtLocal);
+public sealed record ConfirmedCabinDock
+{
+    public DateTime ObservedAtLocal { get; init; }
+    public string TopCabinName { get; init; } = "";
+    public string LowerCabinName { get; init; } = "";
+    public DateTime LatestObservationAtLocal { get; init; }
+    public byte? TopCabinId { get; init; }
+    public byte? LowerCabinId { get; init; }
+}
 public sealed record ControlRoomObservations(IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);
 
 public sealed class ControlRoomCsvData(string? connectionString)

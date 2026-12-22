@@ -9,11 +9,11 @@
         </div>
         <div class="dashboard-tools">
             <label class="trip-picker">
-                <span>Lower scale</span>
-                <select aria-label="Filter by Lower scale" @bind="selectedBay" @bind:after="ChangeBayAsync">
-                    <option value="0">Both Lower scales</option>
-                    <option value="1">Scale 1</option>
-                    <option value="2">Scale 2</option>
+                <span>Lower bay</span>
+                <select aria-label="Filter by Lower bay" @bind="selectedBay" @bind:after="ChangeBayAsync">
+                    <option value="0">Both Lower bays</option>
+                    <option value="1">Bay 1</option>
+                    <option value="2">Bay 2</option>
                 </select>
             </label>
             @if (SelectedTrip() is not null)
@@ -148,7 +148,7 @@
 
     private static string TripLabel(CablewayDeparture trip)
     {
-        var label = $"{trip.AtLocal:HH:mm:ss} · Lower Scale {trip.Up.BayNumber}";
+        var label = $"{trip.AtLocal:HH:mm:ss} · Bay {trip.Up.BayNumber} up";
         return trip.Up is { TotalKg: 0, TotalPeople: 0 }
             ? $"{label} · Empty load #{trip.Up.TripId}"
             : label;

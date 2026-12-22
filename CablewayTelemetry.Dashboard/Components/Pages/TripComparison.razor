@@ -109,7 +109,7 @@
                 decimal? value = Value(refresh);
                 bool down = refresh.BayNumber == 3;
                 yield return new ChartColumn(refresh.TripId, refresh.EndedAtLocal.ToString("HH:mm:ss"),
-                    down ? "Top Station" : $"Lower Scale {refresh.BayNumber}", "",
+                    $"Bay {refresh.BayNumber} {(down ? "down" : "up")}", "",
                     down ? null : value, down ? value : null, 0, refresh.BayNumber);
             }
             yield break;
@@ -136,7 +136,7 @@
             {
                 var down = Value(trip.Down);
                 yield return new ChartColumn(trip.Up.TripId, trip.AtLocal.ToString("HH:mm:ss"),
-                    $"Lower Scale {trip.Up.BayNumber}", $"Lower Scale {trip.Up.BayNumber}",
+                    $"Bay {trip.Up.BayNumber} up", $"Bay {trip.Up.BayNumber}",
                     Value(trip.Up), down, down.HasValue ? 0 : 1);
             }
         }

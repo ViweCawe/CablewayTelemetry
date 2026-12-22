@@ -2,7 +2,7 @@
     <header class="section-header">
         <div>
             <h2 id="passenger-flow-heading">People sent Up and Down</h2>
-            <p>Passenger counts recorded by the boarding scales, grouped by crossing time (SAST).</p>
+            <p>Recorded crossings plus manual adds and removals, grouped by the hour they were recorded (SAST).</p>
         </div>
         <label class="trip-picker">
             <span>Hour (SAST)</span>
@@ -42,7 +42,9 @@
         }
         else
         {
-            long max = Math.Max(1, visible.Max(hour => Math.Max(hour.UpPeople, hour.DownPeople)));
+            var scale = new BarScale(
+                Math.Min(0, visible.Min(hour => Math.Min(hour.UpPeople, hour.DownPeople))),
+                Math.Max(1, visible.Max(hour => Math.Max(hour.UpPeople, hour.DownPeople))));
             <ul class="direction-legend" aria-label="Passenger count chart series">
                 <li class="direction-up">Up · Lower Station</li>
                 <li class="direction-down">Down · Top Station</li>
@@ -52,11 +54,11 @@
                     @foreach (var hour in visible)
                     {
                         <li class="hour-column" aria-label="@($"{HourRange(hour.Hour)}, Up {Number(hour.UpPeople)}, Down {Number(hour.DownPeople)}")">
-                            <div class="bar-area" aria-hidden="true">
-                                <div class="hour-bar direction-up" style="@Height(hour.UpPeople, max)">
+                            <div class="bar-area" style="@($"--zero:{scale.Position(0)}")" aria-hidden="true">
+                                <div class="hour-bar direction-up @(hour.UpPeople < 0 ? "below-zero" : null)" style="@scale.BarStyle(hour.UpPeople)">
                                     <span>@Number(hour.UpPeople)</span>
                                 </div>
-                                <div class="hour-bar direction-down" style="@Height(hour.DownPeople, max)">
+                                <div class="hour-bar direction-down @(hour.DownPeople < 0 ? "below-zero" : null)" style="@scale.BarStyle(hour.DownPeople)">
                                     <span>@Number(hour.DownPeople)</span>
                                 </div>
                             </div>
@@ -93,6 +95,14 @@
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
     private static string HourRange(int hour) => $"{hour:00}:00–{hour + 1:00}:00";
-    private static string Height(long value, long max) =>
-        $"--height:{(100m * value / max).ToString("0.##", CultureInfo.InvariantCulture)}%";
+    private sealed record BarScale(decimal Min, decimal Max)
+    {
+        public string Position(decimal value) => Percent(value - Min);
+
+        public string BarStyle(long value) =>
+            $"--bottom:{Position(Math.Min(0, value))};--height:{Percent(Math.Abs((decimal)value))}";
+
+        private string Percent(decimal value) =>
+            (100m * value / (Max - Min)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    }
 }

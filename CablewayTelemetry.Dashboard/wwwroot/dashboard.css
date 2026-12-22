@@ -58,8 +58,13 @@ progress.over-capacity::-moz-progress-bar { background: #ac3434; }
 .flow-metrics { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
 .flow-metrics dd { color: var(--direction-ink, inherit); }
 .passenger-bars .hour-column { min-width: 88px; }
-.passenger-bars .bar-area { height: 145px; gap: 5px; }
-.passenger-bars .hour-bar { width: min(42%, 35px); }
+.passenger-bars .bar-area { position: relative; height: 125px; padding: 0; margin: 20px 0 17px; border: 0; }
+.passenger-bars .bar-area::before { content: ""; position: absolute; inset-inline: 0; bottom: var(--zero); border-bottom: 1px solid var(--border); }
+.passenger-bars .hour-bar { position: absolute; width: min(42%, 35px); bottom: var(--bottom); }
+.passenger-bars .direction-up { right: calc(50% + 2px); }
+.passenger-bars .direction-down { left: calc(50% + 2px); }
+.passenger-bars .below-zero { border-radius: 0 0 4px 4px; }
+.passenger-bars .below-zero span { top: calc(100% + 2px); inset-block-end: auto; }
 @media (max-width: 670px) {
     .passenger-flow .section-header { flex-wrap: wrap; }
     .passenger-flow .flow-metrics { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }

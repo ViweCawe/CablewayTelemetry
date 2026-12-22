@@ -120,7 +120,7 @@ BEGIN
         SUM(CASE WHEN bay.BayNumber = 3 THEN CONVERT(bigint, reading.People) ELSE 0 END) AS DownPeople
     FROM @Bays AS bay
     JOIN dbo.ScaleReading AS reading ON reading.FeedId = bay.FeedId
-    WHERE reading.FeedType = 'C'
+    WHERE reading.FeedType IN ('C', 'M')
       AND reading.DeviceAtLocal >= @Start AND reading.DeviceAtLocal < @End
     GROUP BY DATEPART(hour, reading.DeviceAtLocal)
     ORDER BY [Hour];

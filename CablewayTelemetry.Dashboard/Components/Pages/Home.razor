@@ -47,21 +47,25 @@
                 var remaining = station.CarPeople is { } people ? Math.Max(0, station.MaxPeople - people) : (int?)null;
                 var lastDock = snapshot.ControlRoom?.LatestDock;
                 bool topStation = station.BayNumber == 3;
-                string? dockedCabin = topStation ? lastDock?.TopCabinName : lastDock?.LowerCabinName;
+                string cabin = topStation ? lastDock?.TopCabinName ?? "Cabin awaiting confirmation"
+                    : $"Cabin {station.BayNumber}";
+                bool confirmedHere = lastDock is not null &&
+                    (topStation || lastDock.LowerCabinId == station.BayNumber);
                 string scaleLabel = ScaleStationLabel.For(station.BayNumber);
 
                 <article class="panel station-card" @key="station.BayNumber">
                     <header class="card-title">
                         <div>
-                            <h2>@(topStation ? scaleLabel : dockedCabin ?? scaleLabel)</h2>
-                            <p class="feed-name">@(topStation ? "Down" : dockedCabin is null ? "Up" : $"{scaleLabel} · Up")</p>
-                            @if (lastDock is not null && dockedCabin is not null)
+                            <h2>Bay @station.BayNumber</h2>
+                            <p class="feed-name">@ScaleStationLabel.Station(station.BayNumber) · @(topStation ? "Down" : "Up")</p>
+                            <p class="feed-name"><strong>@cabin</strong></p>
+                            @if (lastDock is not null && confirmedHere)
                             {
-                                <p class="feed-name">Last confirmed dock: @dockedCabin · @lastDock.ObservedAtLocal.ToString("dd MMM HH:mm:ss")</p>
+                                <p class="feed-name">Last confirmed here · @lastDock.ObservedAtLocal.ToString("dd MMM HH:mm:ss")</p>
                             }
-                            else
+                            else if (lastDock is { TopCabinId: { } topCabinId } && topCabinId == station.BayNumber)
                             {
-                                <p class="feed-name">Cabin awaiting confirmation</p>
+                                <p class="feed-name">Last confirmed at Top Station · @lastDock.ObservedAtLocal.ToString("dd MMM HH:mm:ss")</p>
                             }
                         </div>
                         <span class="load-state @(station.LoadStatus == "Boarding" ? "boarding" : "")">@station.LoadStatus</span>
@@ -134,8 +138,8 @@
             </header>
             <dl class="board-metrics">
                 <div class="board-highlight"><dt>Observed cableway trips</dt><dd>@FormatPeople(observedTripCount)</dd></div>
-                <div><dt>Lower Scale 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
-                <div><dt>Lower Scale 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
+                <div><dt>Bay 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
+                <div><dt>Bay 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
                 <div><dt>Reported passengers</dt><dd>@dailyTotals.People.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                 <div><dt>Reported total weight</dt><dd>@FormatWeight(dailyTotals.WeightKg) <small>kg</small></dd></div>
                 <div><dt>Average weight</dt><dd>@FormatWeight(dailyTotals.AverageKgPerPerson) <small>kg/person</small></dd></div>
