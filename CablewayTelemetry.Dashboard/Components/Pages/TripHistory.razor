@@ -9,11 +9,11 @@
         </div>
         <div class="dashboard-tools">
             <label class="trip-picker">
-                <span>Lower bay</span>
-                <select aria-label="Filter by Lower bay" @bind="selectedBay" @bind:after="ChangeBayAsync">
-                    <option value="0">All Lower bays</option>
-                    <option value="1">Bay 1</option>
-                    <option value="2">Bay 2</option>
+                <span>Lower scale</span>
+                <select aria-label="Filter by Lower scale" @bind="selectedBay" @bind:after="ChangeBayAsync">
+                    <option value="0">Both Lower scales</option>
+                    <option value="1">Scale 1</option>
+                    <option value="2">Scale 2</option>
                 </select>
             </label>
             @if (SelectedTrip() is not null)
@@ -45,13 +45,13 @@
                         @if (cabin.Report is { } report)
                         {
                             var cabinTotals = LoadTotals.FromReports(new[] { report });
-                            <strong>Bay @report.BayNumber</strong>
+                            <strong>@ScaleStationLabel.For(report.BayNumber)</strong>
                             <span>@People(report.TotalPeople) people · @Weight(report.TotalKg) kg</span>
                             <span>Average @Weight(cabinTotals.AverageKgPerPerson) kg/person</span>
                         }
                         else
                         {
-                            <strong>@(tripDetail.DownLoadAmbiguous ? "Multiple Bay 3 refreshes · total unavailable" : "Cabin total unavailable")</strong>
+                            <strong>@(tripDetail.DownLoadAmbiguous ? "Multiple Top Station refreshes · total unavailable" : "Cabin total unavailable")</strong>
                         }
                     </div>
                 }
@@ -86,14 +86,14 @@
                     {
                         <div class="table-scroll">
                             <table>
-                                <thead><tr><th scope="col">Bay</th><th scope="col">Time</th><th scope="col">Event</th>
+                                <thead><tr><th scope="col">Scale</th><th scope="col">Time</th><th scope="col">Event</th>
                                     <th scope="col">Weight (kg)</th><th scope="col">People change</th><th scope="col">Weight aboard (kg)</th>
                                     <th scope="col">People aboard</th></tr></thead>
                                 <tbody>
                                     @foreach (var reading in readings)
                                     {
                                         <tr>
-                                            <td>Bay @(reading.TripId == tripDetail.Up.TripId ? tripDetail.Up.BayNumber : 3)</td>
+                                            <td>@ScaleStationLabel.For(reading.TripId == tripDetail.Up.TripId ? tripDetail.Up.BayNumber : 3)</td>
                                             <td>@reading.DeviceAtLocal.ToString("HH:mm:ss")</td>
                                             <td>@(reading.FeedType == "M" ? "Manual adjustment" : $"Crossing {reading.CrossingNumber}")</td>
                                             <td>@Weight(reading.WeightKg)</td>
@@ -112,7 +112,7 @@
     }
     else
     {
-        <p class="empty-readings">No completed trips match this date and bay.</p>
+        <p class="empty-readings">No completed trips match this date and scale.</p>
     }
 </section>
 
@@ -148,7 +148,7 @@
 
     private static string TripLabel(CablewayDeparture trip)
     {
-        var label = $"{trip.AtLocal:HH:mm:ss} · Bay {trip.Up.BayNumber} up";
+        var label = $"{trip.AtLocal:HH:mm:ss} · Lower Scale {trip.Up.BayNumber}";
         return trip.Up is { TotalKg: 0, TotalPeople: 0 }
             ? $"{label} · Empty load #{trip.Up.TripId}"
             : label;

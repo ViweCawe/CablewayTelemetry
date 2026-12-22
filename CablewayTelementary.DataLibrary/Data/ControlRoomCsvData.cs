@@ -7,7 +7,17 @@ namespace CablewayTelemetry.DataLibrary.Data;
 
 public sealed record CabinPositionObservation(DateTime ObservedAtLocal, decimal CabinOneMetres, decimal CabinTwoMetres);
 public sealed record ObservedTripsHour(int Hour, int Trips);
-public sealed record PassengerArrival(DateTime ArrivedAtLocal, long? UpPeople, long? DownPeople, bool LowerBaysConflict);
+public sealed record PassengerArrival
+{
+    public DateTime ArrivedAtLocal { get; init; }
+    public long? UpPeople { get; init; }
+    public long? DownPeople { get; init; }
+    public bool LowerBaysConflict { get; init; }
+    public long? UpCrossings { get; init; }
+    public long? DownCrossings { get; init; }
+    public string? UpCabinName { get; init; }
+    public string? DownCabinName { get; init; }
+}
 public sealed record ConfirmedCabinDock(
     DateTime ObservedAtLocal, string TopCabinName, string LowerCabinName, DateTime LatestObservationAtLocal);
 public sealed record ControlRoomObservations(IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);

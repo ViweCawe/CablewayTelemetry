@@ -39,18 +39,30 @@
 
     @if (update.Data is { } snapshot)
     {
-        <section class="station-grid" aria-label="Bay load summaries">
+        <section class="station-grid" aria-label="Cabin and station load summaries">
             @foreach (var station in snapshot.Stations)
             {
                 var percentage = station.CarKg is { } kg ? 100 * kg / station.RatedCapacityKg : (decimal?)null;
 
                 var remaining = station.CarPeople is { } people ? Math.Max(0, station.MaxPeople - people) : (int?)null;
+                var lastDock = snapshot.ControlRoom?.LatestDock;
+                bool topStation = station.BayNumber == 3;
+                string? dockedCabin = topStation ? lastDock?.TopCabinName : lastDock?.LowerCabinName;
+                string scaleLabel = ScaleStationLabel.For(station.BayNumber);
 
                 <article class="panel station-card" @key="station.BayNumber">
                     <header class="card-title">
                         <div>
-                            <h2>Bay @station.BayNumber</h2>
-                            <p class="feed-name">@(station.BayNumber == 3 ? "Top station · Down" : "Lower station · Up")</p>
+                            <h2>@(topStation ? scaleLabel : dockedCabin ?? scaleLabel)</h2>
+                            <p class="feed-name">@(topStation ? "Down" : dockedCabin is null ? "Up" : $"{scaleLabel} · Up")</p>
+                            @if (lastDock is not null && dockedCabin is not null)
+                            {
+                                <p class="feed-name">Last confirmed dock: @dockedCabin · @lastDock.ObservedAtLocal.ToString("dd MMM HH:mm:ss")</p>
+                            }
+                            else
+                            {
+                                <p class="feed-name">Cabin awaiting confirmation</p>
+                            }
                         </div>
                         <span class="load-state @(station.LoadStatus == "Boarding" ? "boarding" : "")">@station.LoadStatus</span>
                     </header>
@@ -70,7 +82,7 @@
                     </div>
                     <progress class="@(percentage > 100 ? "over-capacity" : "")"
                               max="100" value="@CssNumber(Math.Clamp(percentage ?? 0, 0, 100))"
-                              aria-label="@($"Bay {station.BayNumber} capacity used")"></progress>
+                              aria-label="@($"{scaleLabel} capacity used")"></progress>
                     @if (station.FeedId is null)
                     {
                         <p class="feed-warning">Configured feed <strong>@station.FeedName</strong></p>
@@ -95,6 +107,8 @@
             }
         </section>
 
+        <PassengerFlow Arrivals="snapshot.ControlRoom?.PassengerArrivals" />
+
         var dailyTotals = LoadTotals.FromReports(snapshot.Departures.SelectMany(trip => new[] { trip.Up, trip.Down }));
         var incomplete = snapshot.Departures.Count(trip => !trip.BothCabinsReported);
         int? observedTripCount = snapshot.ControlRoom?.LatestDock is null
@@ -108,22 +122,20 @@
             <p class="notice" role="status">Observed trips from the control room are temporarily unavailable.</p>
         }
 
-        <PassengerFlow Arrivals="snapshot.ControlRoom?.PassengerArrivals" />
-
         <section class="panel board-summary" aria-labelledby="board-heading">
             <header class="section-header">
                 <div>
                     <h2 id="board-heading">Daily board summary</h2>
                     @if (incomplete > 0)
                     {
-                        <p>@incomplete of @snapshot.Departures.Count Lower scale reports without a confirmed Bay 3 load total.</p>
+                        <p>@incomplete of @snapshot.Departures.Count Lower scale reports without a confirmed Top Station load total.</p>
                     }
                 </div>
             </header>
             <dl class="board-metrics">
                 <div class="board-highlight"><dt>Observed cableway trips</dt><dd>@FormatPeople(observedTripCount)</dd></div>
-                <div><dt>Bay 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
-                <div><dt>Bay 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
+                <div><dt>Lower Scale 1 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 1)</dd></div>
+                <div><dt>Lower Scale 2 load reports</dt><dd>@snapshot.Departures.Count(trip => trip.Up.BayNumber == 2)</dd></div>
                 <div><dt>Reported passengers</dt><dd>@dailyTotals.People.ToString("N0", CultureInfo.InvariantCulture)</dd></div>
                 <div><dt>Reported total weight</dt><dd>@FormatWeight(dailyTotals.WeightKg) <small>kg</small></dd></div>
                 <div><dt>Average weight</dt><dd>@FormatWeight(dailyTotals.AverageKgPerPerson) <small>kg/person</small></dd></div>
@@ -143,12 +155,12 @@
                     <p>Each completed load counts once in the hour it was refreshed (SAST).</p>
                 </div>
                 <label class="trip-picker">
-                    <span>Bay</span>
-                    <select aria-label="Filter scale refreshes by bay" @bind="selectedRefreshBay">
-                        <option value="0">Lower station (Bay 1 + Bay 2)</option>
+                    <span>Scale</span>
+                    <select aria-label="Filter scale refreshes by station scale" @bind="selectedRefreshBay">
+                        <option value="0">Lower Station · Both scales</option>
                         @foreach (var station in snapshot.Stations)
                         {
-                            <option value="@station.BayNumber">Bay @station.BayNumber (@snapshot.ScaleRefreshes.Count(refresh => refresh.BayNumber == station.BayNumber))</option>
+                            <option value="@station.BayNumber">@ScaleStationLabel.For(station.BayNumber) (@snapshot.ScaleRefreshes.Count(refresh => refresh.BayNumber == station.BayNumber))</option>
                         }
                     </select>
                 </label>
@@ -173,28 +185,29 @@
         <section class="panel readings" aria-labelledby="events-heading">
             <header class="section-header"><div>
                 <h2 id="events-heading">Load activity</h2>
-                <p>Latest 18 load events per bay</p>
+                <p>Latest 18 load events per scale</p>
             </div>
                 <label class="trip-picker">
-                    <span>Bay</span>
-                    <select aria-label="Filter load activity by bay" @bind="selectedActivityBay">
-                        <option value="0">All bays</option>
-                        <option value="1">Bay 1</option>
-                        <option value="2">Bay 2</option>
-                        <option value="3">Bay 3</option>
+                    <span>Scale</span>
+                    <select aria-label="Filter load activity by station scale" @bind="selectedActivityBay">
+                        <option value="0">All scales</option>
+                        @foreach (var station in snapshot.Stations)
+                        {
+                            <option value="@station.BayNumber">@ScaleStationLabel.For(station.BayNumber)</option>
+                        }
                     </select>
                 </label>
             </header>
             @if (loadEvents.Length == 0)
             {
-                <p class="empty-readings">@(selectedActivityBay == 0 ? "No load activity for this date." : $"No load activity for Bay {selectedActivityBay} on this date.")</p>
+                <p class="empty-readings">@(selectedActivityBay == 0 ? "No load activity for this date." : $"No load activity for {ScaleStationLabel.For(selectedActivityBay)} on this date.")</p>
             }
             else
             {
                 <div class="table-scroll">
                     <table class="load-events" aria-labelledby="events-heading">
                         <thead><tr>
-                            <th scope="col">Time</th><th scope="col">Bay</th><th scope="col">Event</th>
+                            <th scope="col">Time</th><th scope="col">Scale</th><th scope="col">Event</th>
                             <th scope="col">People</th><th scope="col">Weight (kg)</th>
                         </tr></thead>
                         <tbody>
@@ -202,7 +215,7 @@
                             {
                                 <tr @key="(entry.TripId, entry.EventType)">
                                     <td><time>@entry.AtLocal.ToString("HH:mm:ss")</time></td>
-                                    <td><span class="bay-label bay-@entry.BayNumber">Bay @entry.BayNumber</span></td>
+                                    <td><span class="bay-label bay-@entry.BayNumber">@ScaleStationLabel.For(entry.BayNumber)</span></td>
                                     <td><span class="event-label @(entry.EventType == "T" ? "refresh-event" : "")">@EventName(entry.EventType)</span></td>
                                     <td>@FormatPeople(entry.TotalPeople)</td><td>@FormatWeight(entry.TotalKg)</td>
                                 </tr>
@@ -215,7 +228,7 @@
     }
     else if (update.Message is null)
     {
-        <p class="notice">Loading bay summaries…</p>
+        <p class="notice">Loading cabin and station summaries…</p>
     }
 </main>
 
@@ -224,7 +237,7 @@
     private DateOnly? selectedDay;
     private int selectedActivityBay;
     private int selectedRefreshBay;
-    private string RefreshSelection => selectedRefreshBay == 0 ? "the Lower station" : $"Bay {selectedRefreshBay}";
+    private string RefreshSelection => selectedRefreshBay == 0 ? "Lower Station" : ScaleStationLabel.For(selectedRefreshBay);
     private CancellationTokenSource? historyRequest;
     private bool disposed;
 

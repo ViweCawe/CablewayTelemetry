@@ -2,7 +2,7 @@
     <header class="section-header">
         <div>
             <h2 id="comparison-heading">Cabin totals by departure</h2>
-            <p>@(view == ComparisonView.ByRefresh ? "Each bar shows a bay's load at its own refresh time." : "Compare reported loads going up and down.")</p>
+            <p>@(view == ComparisonView.ByRefresh ? "Each bar shows a scale's load at its own refresh time." : "Compare reported loads going up and down.")</p>
         </div>
         <div class="dashboard-tools">
             <label class="trip-picker">
@@ -41,8 +41,8 @@
     {
         var maximum = Math.Max(1, columns.Max(column => Math.Max(column.Up ?? 0, column.Down ?? 0)));
         <ul class="direction-legend" aria-label="Chart series">
-            <li class="direction-up">Up · Bay 1 or Bay 2</li>
-            <li class="direction-down">Down · Bay 3</li>
+            <li class="direction-up">Up · Lower Station</li>
+            <li class="direction-down">Down · Top Station</li>
         </ul>
         <div class="comparison-scroll">
             <ol class="trip-bars" aria-label="@(view == ComparisonView.ByRefresh ? "Cabin loads by scale refresh time" : "Cabin loads by departure time")">
@@ -52,7 +52,7 @@
                         ? $"{Format(column.Down)}, {column.UnconfirmedDown} Down totals unavailable"
                         : Format(column.Down);
                     string loadLabel = column.RefreshBay is int bay
-                        ? $"{column.Label}, Bay {bay}, {Format(bay == 3 ? column.Down : column.Up)}"
+                        ? $"{column.Label}, {ScaleStationLabel.For(bay)}, {Format(bay == 3 ? column.Down : column.Up)}"
                         : $"{column.Label}, up {column.UpBay} {Format(column.Up)}, down {downLabel}";
                     <li @key="column.Key" aria-label="@loadLabel">
                         <div class="trip-bar-pair">
@@ -109,7 +109,7 @@
                 decimal? value = Value(refresh);
                 bool down = refresh.BayNumber == 3;
                 yield return new ChartColumn(refresh.TripId, refresh.EndedAtLocal.ToString("HH:mm:ss"),
-                    $"Bay {refresh.BayNumber} {(down ? "down" : "up")}", "",
+                    down ? "Top Station" : $"Lower Scale {refresh.BayNumber}", "",
                     down ? null : value, down ? value : null, 0, refresh.BayNumber);
             }
             yield break;
@@ -136,7 +136,7 @@
             {
                 var down = Value(trip.Down);
                 yield return new ChartColumn(trip.Up.TripId, trip.AtLocal.ToString("HH:mm:ss"),
-                    $"Bay {trip.Up.BayNumber} up", $"Bay {trip.Up.BayNumber}",
+                    $"Lower Scale {trip.Up.BayNumber}", $"Lower Scale {trip.Up.BayNumber}",
                     Value(trip.Up), down, down.HasValue ? 0 : 1);
             }
         }

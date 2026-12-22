@@ -3,10 +3,17 @@
 <section class="panel activity passenger-flow" aria-labelledby="passenger-flow-heading">
     <header class="section-header">
         <div>
-            <h2 id="passenger-flow-heading">Estimated passengers moved per hour</h2>
-            <p>Scale crossing counts with manual adjustments, grouped by confirmed arrival hour (SAST).</p>
+            <h2 id="passenger-flow-heading">Crossings and passenger flow by station</h2>
+            <p>Compare Lower and Top by confirmed arrival hour (SAST).</p>
         </div>
         <div class="dashboard-tools">
+            <label class="trip-picker">
+                <span>Measure</span>
+                <select aria-label="Passenger flow measure" @bind="measure" @bind:after="UpdateHours">
+                    <option value="@Measure.People">Estimated passengers</option>
+                    <option value="@Measure.Crossings">Recorded scale crossings</option>
+                </select>
+            </label>
             <label class="trip-picker">
                 <span>Direction</span>
                 <select aria-label="Passenger flow direction" @bind="direction">
@@ -34,38 +41,44 @@
     {
         var series = DirectionsShown();
         long max = Math.Max(1, hours.SelectMany(hour => series.Select(item => hour.For(item).People ?? 0)).Max());
-        var paired = Arrivals.Where(arrival => arrival.UpPeople.HasValue && arrival.DownPeople.HasValue).ToArray();
+        var paired = Arrivals.Select(arrival => Value(arrival, Direction.Up) + Value(arrival, Direction.Down))
+            .OfType<long>().ToArray();
 
         <dl class="board-metrics flow-metrics">
             @foreach (var item in series)
             {
-                var estimates = Arrivals.Select(arrival => item == Direction.Up ? arrival.UpPeople : arrival.DownPeople)
-                    .OfType<long>().ToArray();
+                var estimates = Arrivals.Select(arrival => Value(arrival, item)).OfType<long>().ToArray();
+                var completeHours = hours.Where(hour => hour.Arrivals > 0 && hour.For(item).KnownArrivals == hour.Arrivals)
+                    .Select(hour => hour.For(item).People!.Value).ToArray();
                 var peak = hours.Where(hour => hour.For(item).KnownArrivals > 0)
                     .OrderByDescending(hour => hour.For(item).People).FirstOrDefault();
                 <div class="@DirectionClass(item)">
                     <dt>@item · @estimates.Length of @Arrivals.Count arrivals estimated</dt>
-                    <dd>@Number(estimates.Length > 0 ? estimates.Sum() : null) <small>people</small></dd>
+                    <dd>@Number(estimates.Length > 0 ? estimates.Sum() : null) <small>@Unit</small></dd>
+                    <dt>Average per hour <strong>@Average(completeHours)</strong> · @completeHours.Length hours</dt>
                     <dt>Average per arrival <strong>@Average(estimates)</strong></dt>
                     @if (peak is not null)
                     {
-                        <dt>Peak recorded hour <strong>@HourRange(peak.Hour) · @Number(peak.For(item).People) people</strong></dt>
+                        <dt>Peak recorded hour <strong>@HourRange(peak.Hour) · @Number(peak.For(item).People) @Unit</strong></dt>
                     }
                 </div>
             }
             @if (direction == Direction.Both)
             {
-                var totals = paired.Select(arrival => (arrival.UpPeople + arrival.DownPeople)!.Value).ToArray();
+                var completeHours = hours.Where(hour => hour.Arrivals > 0 && hour.Up.KnownArrivals == hour.Arrivals
+                    && hour.Down.KnownArrivals == hour.Arrivals)
+                    .Select(hour => (hour.Up.People + hour.Down.People)!.Value).ToArray();
                 <div>
                     <dt>Both cabins · @paired.Length fully estimated arrivals</dt>
-                    <dd>@Number(totals.Length > 0 ? totals.Sum() : null) <small>people</small></dd>
-                    <dt>Average per paired arrival <strong>@Average(totals)</strong></dt>
+                    <dd>@Number(paired.Length > 0 ? paired.Sum() : null) <small>@Unit</small></dd>
+                    <dt>Average per hour <strong>@Average(completeHours)</strong> · @completeHours.Length hours</dt>
+                    <dt>Average per paired arrival <strong>@Average(paired)</strong></dt>
                 </div>
             }
         </dl>
 
         <div class="chart-scroll">
-            <ol class="hour-chart flow-chart" aria-label="Estimated passengers by arrival hour">
+            <ol class="hour-chart flow-chart" aria-label="@($"{Unit} by arrival hour")">
                 @for (int index = 0; index < hours.Length; index++)
                 {
                     var hour = hours[index];
@@ -105,25 +118,30 @@
                 }
             </ol>
         </div>
-        <p class="pairing-note flow-note">* Some arrivals in the hour have no estimate. A dash means no estimate is available.</p>
+        <p class="pairing-note flow-note">
+            * Some arrivals in the hour have no estimate. A dash means no estimate is available.
+            The hourly average uses hours with arrivals and complete data for the selected station or pair.
+        </p>
 
         <details class="flow-arrivals trip-readings">
             <summary>Crossing estimates by confirmed arrival (@Arrivals.Count)</summary>
-            <p class="pairing-note">Each arrival uses the scale readings since the previous observed arrival. Averages use arrivals with an estimate.</p>
+            <p class="pairing-note">Cabin names come from the confirmed dock. Estimated passengers include manual adjustments. Recorded crossings count scale crossing events.</p>
             <div class="table-scroll">
                 <table>
                     <thead><tr>
-                        <th scope="col">Arrival (SAST)</th><th scope="col">Up · Lower</th>
-                        <th scope="col">Down · Top</th><th scope="col">Both cabins</th>
+                        <th scope="col">Arrival (SAST)</th><th scope="col">Up cabin</th><th scope="col">Lower · Up (@Unit)</th>
+                        <th scope="col">Down cabin</th><th scope="col">Top · Down (@Unit)</th><th scope="col">Both cabins (@Unit)</th>
                     </tr></thead>
                     <tbody>
                         @foreach (var arrival in Arrivals)
                         {
                             <tr>
                                 <td>@arrival.ArrivedAtLocal.ToString("HH:mm:ss")</td>
-                                <td>@(arrival.LowerBaysConflict ? "Both Lower bays reported people" : Number(arrival.UpPeople))</td>
-                                <td>@Number(arrival.DownPeople)</td>
-                                <td>@Number(arrival.UpPeople + arrival.DownPeople)</td>
+                                <td>@(arrival.UpCabinName ?? "Unconfirmed")</td>
+                                <td>@(measure == Measure.People && arrival.LowerBaysConflict ? "Both Lower scales reported people" : Number(Value(arrival, Direction.Up)))</td>
+                                <td>@(arrival.DownCabinName ?? "Unconfirmed")</td>
+                                <td>@Number(Value(arrival, Direction.Down))</td>
+                                <td>@Number(Value(arrival, Direction.Up) + Value(arrival, Direction.Down))</td>
                             </tr>
                         }
                     </tbody>
@@ -138,12 +156,17 @@
     public IReadOnlyList<PassengerArrival>? Arrivals { get; set; }
 
     private enum Direction { Both, Up, Down }
+    private enum Measure { People, Crossings }
 
     private Direction direction;
+    private Measure measure;
     private bool lineChart;
     private HourEstimate[] hours = [];
+    private string Unit => measure == Measure.People ? "people" : "crossings";
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => UpdateHours();
+
+    private void UpdateHours()
     {
         if (Arrivals is not { Count: > 0 } arrivals)
         {
@@ -156,10 +179,18 @@
         int last = byHour.Max(group => group.Key);
         hours = Enumerable.Range(first, last - first + 1)
             .Select(hour => new HourEstimate(hour, byHour[hour].Count(),
-                Estimate(byHour[hour].Select(arrival => arrival.UpPeople)),
-                Estimate(byHour[hour].Select(arrival => arrival.DownPeople))))
+                Estimate(byHour[hour].Select(arrival => Value(arrival, Direction.Up))),
+                Estimate(byHour[hour].Select(arrival => Value(arrival, Direction.Down)))))
             .ToArray();
     }
+
+    private long? Value(PassengerArrival arrival, Direction item) => (measure, item) switch
+    {
+        (Measure.People, Direction.Up) => arrival.UpPeople,
+        (Measure.People, _) => arrival.DownPeople,
+        (Measure.Crossings, Direction.Up) => arrival.UpCrossings,
+        _ => arrival.DownCrossings
+    };
 
     private Direction[] DirectionsShown() => direction == Direction.Both ? [Direction.Up, Direction.Down] : [direction];
 
