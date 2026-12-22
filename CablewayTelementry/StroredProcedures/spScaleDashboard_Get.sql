@@ -114,4 +114,14 @@ BEGIN
     FROM RankedEvents
     WHERE EventRank <= 18
     ORDER BY AtLocal DESC, CASE WHEN EventType = 'T' THEN 1 ELSE 0 END, TripId DESC;
+
+    SELECT DATEPART(hour, reading.DeviceAtLocal) AS [Hour],
+        SUM(CASE WHEN bay.BayNumber IN (1, 2) THEN CONVERT(bigint, reading.People) ELSE 0 END) AS UpPeople,
+        SUM(CASE WHEN bay.BayNumber = 3 THEN CONVERT(bigint, reading.People) ELSE 0 END) AS DownPeople
+    FROM @Bays AS bay
+    JOIN dbo.ScaleReading AS reading ON reading.FeedId = bay.FeedId
+    WHERE reading.FeedType IN ('C', 'M')
+      AND reading.DeviceAtLocal >= @Start AND reading.DeviceAtLocal < @End
+    GROUP BY DATEPART(hour, reading.DeviceAtLocal)
+    ORDER BY [Hour];
 END;

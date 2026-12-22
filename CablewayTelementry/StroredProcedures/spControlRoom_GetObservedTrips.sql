@@ -36,7 +36,8 @@ BEGIN
         lowerCabin.CabinName AS LowerCabinName,
         (SELECT MAX(observation.ObservedAtLocal) FROM dbo.CabinPositionObservation AS observation
          WHERE observation.ObservedAtLocal < @ToLocal
-           AND (@CollectionStartLocal IS NULL OR observation.ObservedAtLocal >= @CollectionStartLocal)) AS LatestObservationAtLocal
+           AND (@CollectionStartLocal IS NULL OR observation.ObservedAtLocal >= @CollectionStartLocal)) AS LatestObservationAtLocal,
+        topCabin.CabinId AS TopCabinId, lowerCabin.CabinId AS LowerCabinId
     FROM dbo.fnControlRoom_ConfirmedDocks(@ToLocal, @TopFirstBandMin, @LowerMax) AS dock
     JOIN dbo.Cabin AS topCabin ON topCabin.CabinId = dock.TopCabin
     JOIN dbo.Cabin AS lowerCabin ON lowerCabin.CabinId = 3 - dock.TopCabin

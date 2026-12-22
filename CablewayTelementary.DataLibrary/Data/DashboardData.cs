@@ -34,7 +34,8 @@ public sealed class DashboardData(string? connectionString)
         var stations = (await result.ReadAsync<DashboardStationRow>()).AsList();
         var departures = (await result.ReadAsync<DashboardDepartureRow>()).AsList();
         var events = (await result.ReadAsync<DashboardEventRow>()).AsList();
-        return new DashboardRows(stations, departures, events);
+        var passengerHours = result.IsConsumed ? null : (await result.ReadAsync<DashboardPassengerHour>()).AsList();
+        return new DashboardRows(stations, departures, events, passengerHours);
     }
 
     public async Task<IReadOnlyList<DashboardTripReading>> ReadTripAsync(
