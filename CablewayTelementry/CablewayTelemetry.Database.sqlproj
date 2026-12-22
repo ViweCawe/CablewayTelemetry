@@ -87,6 +87,8 @@
     <Build Include="Views\vwCabinPosition.sql" />
     <Build Include="StroredProcedures\spControlRoom_ImportPositions.sql" />
     <Build Include="StroredProcedures\spControlRoom_GetObservedTrips.sql" />
+    <Build Include="StroredProcedures\spControlRoom_GetPassengerFlow.sql" />
+    <Build Include="Indexes\IX_ScaleReading_FeedDeviceTime.sql" />
     <Build Include="Views\vwScaleHourlyTrips.sql" />
   </ItemGroup>
   <ItemGroup>

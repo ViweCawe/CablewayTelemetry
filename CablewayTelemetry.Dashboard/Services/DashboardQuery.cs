@@ -1,13 +1,14 @@
 using CablewayTelemetry.DataLibrary.Data;
 using CablewayTelemetry.DataLibrary.Models;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace CablewayTelemetry.Dashboard.Services;
 
 public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardOptions> settings, TimeProvider clock,
     ControlRoomCsvData controlRoomData, ControlRoomMonitor controlRoomMonitor, IOptions<ControlRoomCsvOptions> csvOptions,
-    ILogger<DashboardQuery> logger)
+    ILogger<DashboardQuery> logger, IMemoryCache cache)
 {
     public DateTime NowLocal => clock.GetUtcNow().ToOffset(TimeSpan.FromHours(2)).DateTime;
     public DateOnly Today => DateOnly.FromDateTime(NowLocal);
@@ -40,7 +41,8 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
                 var observed = await controlRoomData.ReadAsync(from, to,
                     dockOptions.TopDockFirstBandMinMetres, dockOptions.LowerDockMaxMetres,
                     dockOptions.StartDate.ToDateTime(TimeOnly.MinValue), cancellationToken);
-                controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed.Hours, observed.LatestDock);
+                var arrivals = await ReadPassengerArrivalsAsync(day, rows.Stations, dockOptions, cancellationToken);
+                controlRoom = new ControlRoomSummary(controlRoomMonitor.Status, observed.Hours, observed.LatestDock, arrivals);
             }
             catch (SqlException ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -50,6 +52,29 @@ public sealed class DashboardQuery(DashboardData repository, IOptions<DashboardO
 
         return new DashboardSnapshot(from, rows.Stations, rows.Events, departures, scaleRefreshes, controlRoom,
             ControlRoomUnavailable: controlRoomMonitor.Enabled && controlRoom is null);
+    }
+
+    private async Task<IReadOnlyList<PassengerArrival>?> ReadPassengerArrivalsAsync(DateOnly day,
+        IReadOnlyList<DashboardStationRow> stations, ControlRoomCsvOptions options, CancellationToken cancellationToken)
+    {
+        int? FeedId(int number) => stations.FirstOrDefault(station => station.BayNumber == number)?.FeedId;
+        var key = (Day: day, Bay1: FeedId(1), Bay2: FeedId(2), Bay3: FeedId(3));
+        return await cache.GetOrCreateAsync<IReadOnlyList<PassengerArrival>?>(key, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+            var from = day.ToDateTime(TimeOnly.MinValue);
+            try
+            {
+                return await controlRoomData.ReadPassengerArrivalsAsync(from, from.AddDays(1),
+                    options.TopDockFirstBandMinMetres, options.LowerDockMaxMetres,
+                    options.StartDate.ToDateTime(TimeOnly.MinValue), key.Bay1, key.Bay2, key.Bay3, cancellationToken);
+            }
+            catch (SqlException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogDebug(ex, "The passenger flow query failed for {Day}.", day);
+                return null;
+            }
+        });
     }
 
     private static DashboardDepartureRow[] ForDirection(

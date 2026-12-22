@@ -7,6 +7,7 @@ namespace CablewayTelemetry.DataLibrary.Data;
 
 public sealed record CabinPositionObservation(DateTime ObservedAtLocal, decimal CabinOneMetres, decimal CabinTwoMetres);
 public sealed record ObservedTripsHour(int Hour, int Trips);
+public sealed record PassengerArrival(DateTime ArrivedAtLocal, long? UpPeople, long? DownPeople, bool LowerBaysConflict);
 public sealed record ConfirmedCabinDock(
     DateTime ObservedAtLocal, string TopCabinName, string LowerCabinName, DateTime LatestObservationAtLocal);
 public sealed record ControlRoomObservations(IReadOnlyList<ObservedTripsHour> Hours, ConfirmedCabinDock? LatestDock);
@@ -41,5 +42,28 @@ public sealed class ControlRoomCsvData(string? connectionString)
         var hours = (await result.ReadAsync<ObservedTripsHour>()).AsList();
         var latestDock = await result.ReadSingleOrDefaultAsync<ConfirmedCabinDock>();
         return new ControlRoomObservations(hours, latestDock);
+    }
+
+    public async Task<IReadOnlyList<PassengerArrival>> ReadPassengerArrivalsAsync(
+        DateTime fromLocal, DateTime toLocal, decimal topFirstBandMin, decimal lowerMax,
+        DateTime collectionStartLocal, int? bay1FeedId, int? bay2FeedId, int? bay3FeedId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        var arrivals = await connection.QueryAsync<PassengerArrival>(new CommandDefinition(
+            "dbo.spControlRoom_GetPassengerFlow",
+            new
+            {
+                FromLocal = fromLocal,
+                ToLocal = toLocal,
+                TopFirstBandMin = topFirstBandMin,
+                LowerMax = lowerMax,
+                CollectionStartLocal = collectionStartLocal,
+                Bay1FeedId = bay1FeedId,
+                Bay2FeedId = bay2FeedId,
+                Bay3FeedId = bay3FeedId
+            },
+            commandType: CommandType.StoredProcedure, commandTimeout: 5, cancellationToken: cancellationToken));
+        return arrivals.AsList();
     }
 }
