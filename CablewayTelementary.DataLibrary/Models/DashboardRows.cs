@@ -12,10 +12,13 @@ public sealed record DashboardDepartureRow(
 public sealed record DashboardEventRow(
     long TripId, int BayNumber, DateTime AtLocal, string EventType, decimal? TotalKg, int? TotalPeople);
 
+public sealed record DashboardPassengerHour(int Hour, long UpPeople, long DownPeople);
+
 public sealed record DashboardRows(
     IReadOnlyList<DashboardStationRow> Stations,
     IReadOnlyList<DashboardDepartureRow> Departures,
-    IReadOnlyList<DashboardEventRow> Events);
+    IReadOnlyList<DashboardEventRow> Events,
+    IReadOnlyList<DashboardPassengerHour>? PassengerHours);
 
 public sealed record DashboardTripReading(
     long TripId, DateTime DeviceAtLocal, string FeedType, int? CrossingNumber,

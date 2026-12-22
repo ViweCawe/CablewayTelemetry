@@ -5,7 +5,6 @@ using CablewayTelemetry.DataLibrary.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddMemoryCache();
 builder.Services.AddOptions<DashboardOptions>()
     .BindConfiguration("Dashboard")
     .Validate(options => options.HasValidFeedNames(),

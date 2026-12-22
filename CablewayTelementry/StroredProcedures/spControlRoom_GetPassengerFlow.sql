@@ -18,24 +18,22 @@ BEGIN
         WHERE ObservedAtLocal >= @CollectionStartLocal
     ),
     BoardingWindows AS (
-        SELECT ObservedAtLocal AS ArrivedAtLocal, TopCabin,
+        SELECT ObservedAtLocal AS ArrivedAtLocal,
             LAG(ObservedAtLocal) OVER (ORDER BY ObservedAtLocal) AS PreviousArrivalAtLocal,
             PreviousTopCabin
         FROM DockHistory
         WHERE PreviousTopCabin IS NULL OR TopCabin <> PreviousTopCabin
     ),
     BayEstimates AS (
-        SELECT movement.ArrivedAtLocal, movement.TopCabin, bay.Number,
+        SELECT movement.ArrivedAtLocal, bay.Number,
             CASE
                 WHEN scale.People >= 0 THEN scale.People
                 WHEN scale.People IS NULL AND emptyLoad.Reported = 1 THEN CONVERT(bigint, 0)
-            END AS People,
-            CASE WHEN scale.People IS NOT NULL OR emptyLoad.Reported = 1 THEN scale.Crossings END AS Crossings
+            END AS People
         FROM BoardingWindows AS movement
         CROSS JOIN (VALUES (1, @Bay1FeedId), (2, @Bay2FeedId), (3, @Bay3FeedId)) AS bay (Number, FeedId)
         OUTER APPLY (
-            SELECT SUM(CONVERT(bigint, r.People)) AS People,
-                COUNT_BIG(CASE WHEN r.FeedType = 'C' THEN 1 END) AS Crossings
+            SELECT SUM(CONVERT(bigint, r.People)) AS People
             FROM dbo.ScaleReading AS r
             WHERE r.FeedId = bay.FeedId
               AND r.DeviceAtLocal > movement.PreviousArrivalAtLocal
@@ -52,14 +50,12 @@ BEGIN
         WHERE movement.PreviousTopCabin IS NOT NULL AND movement.ArrivedAtLocal >= @FromLocal
     ),
     MovementEstimates AS (
-        SELECT ArrivedAtLocal, TopCabin,
+        SELECT ArrivedAtLocal,
             MAX(CASE WHEN Number = 1 THEN People END) AS Bay1People,
             MAX(CASE WHEN Number = 2 THEN People END) AS Bay2People,
-            MAX(CASE WHEN Number = 3 THEN People END) AS DownPeople,
-            SUM(CASE WHEN Number IN (1, 2) THEN Crossings END) AS UpCrossings,
-            MAX(CASE WHEN Number = 3 THEN Crossings END) AS DownCrossings
+            MAX(CASE WHEN Number = 3 THEN People END) AS DownPeople
         FROM BayEstimates
-        GROUP BY ArrivedAtLocal, TopCabin
+        GROUP BY ArrivedAtLocal
     )
     SELECT ArrivedAtLocal,
         CASE
@@ -68,10 +64,7 @@ BEGIN
             WHEN Bay2People > 0 THEN Bay2People
             ELSE COALESCE(Bay1People, Bay2People)
         END AS UpPeople, DownPeople,
-        CONVERT(bit, CASE WHEN Bay1People > 0 AND Bay2People > 0 THEN 1 ELSE 0 END) AS LowerBaysConflict,
-        UpCrossings, DownCrossings, upCabin.CabinName AS UpCabinName, downCabin.CabinName AS DownCabinName
+        CONVERT(bit, CASE WHEN Bay1People > 0 AND Bay2People > 0 THEN 1 ELSE 0 END) AS LowerBaysConflict
     FROM MovementEstimates
-    LEFT JOIN dbo.Cabin AS upCabin ON upCabin.CabinId = MovementEstimates.TopCabin
-    LEFT JOIN dbo.Cabin AS downCabin ON downCabin.CabinId = 3 - MovementEstimates.TopCabin
     ORDER BY ArrivedAtLocal;
 END;

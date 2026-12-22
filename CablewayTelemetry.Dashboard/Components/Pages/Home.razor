@@ -107,7 +107,7 @@
             }
         </section>
 
-        <PassengerFlow Arrivals="snapshot.ControlRoom?.PassengerArrivals" />
+        <PassengerFlow Hours="snapshot.PassengerHours" />
 
         var dailyTotals = LoadTotals.FromReports(snapshot.Departures.SelectMany(trip => new[] { trip.Up, trip.Down }));
         var incomplete = snapshot.Departures.Count(trip => !trip.BothCabinsReported);
